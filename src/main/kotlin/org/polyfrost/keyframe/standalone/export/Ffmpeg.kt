@@ -200,20 +200,41 @@ object Ffmpeg {
 		)
 	}
 
-	fun muxCommand(ffmpeg: Path, video: Path, pcm: Path?, settings: ExportSettings, output: Path, totalFrames: Int = 0): List<String> = buildList {
+	fun muxCommand(ffmpeg: Path, video: Path, pcm: Path?, settings: ExportSettings, output: Path, totalFrames: Int = 0, tracks: List<Path> = emptyList()): List<String> = buildList {
 		addAll(listOf(ffmpeg.toString(), "-hide_banner", "-loglevel", "warning", "-y", "-i", video.toString()))
+		val fades = audioFades(settings, totalFrames)
 		if (pcm != null) {
-			addAll(listOf("-f", "f32le", "-ar", "$AUDIO_SAMPLE_RATE", "-ac", "2", "-i", pcm.toString()))
-			val fades = audioFades(settings, totalFrames)
-			if (fades.isNotEmpty()) addAll(listOf("-af", fades.joinToString(",")))
+			for (input in listOf(pcm) + tracks) addAll(listOf("-f", "f32le", "-ar", "$AUDIO_SAMPLE_RATE", "-ac", "2", "-i", input.toString()))
+			if (tracks.isEmpty() && fades.isNotEmpty()) addAll(listOf("-af", fades.joinToString(",")))
+		}
+		if (pcm != null && tracks.isNotEmpty()) {
+			addAll(listOf("-filter_complex", trackGraph(settings, tracks.size, fades), "-map", "0:v"))
+			repeat(tracks.size + 2) { addAll(listOf("-map", "[a$it]")) }
 		}
 		addAll(listOf("-c:v", "copy"))
 		if (pcm != null) addAll(listOf("-c:a", settings.container.audioCodec, "-b:a", "192k"))
+		if (pcm != null) addAll(audioTitleArgs(settings))
 		addAll(containerArgs(settings, output, null))
 	}
 
+	internal fun trackGraph(settings: ExportSettings, tracks: Int, fades: List<String>): String {
+		val chains = mutableListOf("[1:a]asplit=2[mix0][solo0]")
+		for (i in 0 until tracks) {
+			val volume = settings.trackVolumes[settings.tracks[i]] ?: 1f
+			chains += "[${i + 2}:a]volume=$volume,asplit=2[mix${i + 1}][solo${i + 1}]"
+		}
+		val tail = fades.joinToString(",").ifEmpty { "anull" }
+		chains += (0..tracks).joinToString("") { "[mix$it]" } + "amix=inputs=${tracks + 1}:duration=first:normalize=0,$tail[a0]"
+		for (i in 0..tracks) chains += "[solo$i]$tail[a${i + 1}]"
+		return chains.joinToString(";")
+	}
+
+	private fun audioTitleArgs(settings: ExportSettings): List<String> =
+		settings.audioTitles.withIndex().flatMap { (i, title) -> listOf("-metadata:s:a:$i", "title=$title", "-metadata:s:a:$i", "handler_name=$title") }
+
 	fun concatCommand(ffmpeg: Path, list: Path, settings: ExportSettings, output: Path, attachment: Path? = null): List<String> = buildList {
-		addAll(listOf(ffmpeg.toString(), "-hide_banner", "-loglevel", "warning", "-y", "-f", "concat", "-safe", "0", "-i", list.toString(), "-c", "copy"))
+		addAll(listOf(ffmpeg.toString(), "-hide_banner", "-loglevel", "warning", "-y", "-f", "concat", "-safe", "0", "-i", list.toString(), "-map", "0", "-c", "copy"))
+		addAll(audioTitleArgs(settings))
 		addAll(containerArgs(settings, output, attachment))
 	}
 
@@ -228,9 +249,14 @@ object Ffmpeg {
 
 	internal fun transitionGraph(durations: List<Double>, crossfades: List<Double>, settings: ExportSettings): String {
 		val chains = mutableListOf<String>()
+		val streams = settings.audioStreams
+		fun label(name: String, stream: Int) = if (stream == 0) name else "${name}_$stream"
 		durations.indices.forEach { i ->
 			chains += "[$i:v]settb=AVTB,setpts=PTS-STARTPTS,fps=${settings.fps}[v$i]"
-			if (settings.audio) chains += "[$i:a]aresample=$AUDIO_SAMPLE_RATE,asetpts=PTS-STARTPTS[a$i]"
+			for (s in 0 until streams) {
+				val input = if (streams == 1) "[$i:a]" else "[$i:a:$s]"
+				chains += "${input}aresample=$AUDIO_SAMPLE_RATE,asetpts=PTS-STARTPTS[${label("a$i", s)}]"
+			}
 		}
 		var video = "v0"
 		var sound = "a0"
@@ -239,18 +265,18 @@ object Ffmpeg {
 			val fade = crossfades[i - 1]
 			if (fade > 0) {
 				chains += "[$video][v$i]xfade=transition=fade:duration=$fade:offset=${length - fade}[x$i]"
-				if (settings.audio) chains += "[$sound][a$i]acrossfade=d=$fade[y$i]"
+				for (s in 0 until streams) chains += "[${label(sound, s)}][${label("a$i", s)}]acrossfade=d=$fade[${label("y$i", s)}]"
 				length += durations[i] - fade
 			} else {
 				chains += "[$video][v$i]concat=n=2:v=1:a=0[x$i]"
-				if (settings.audio) chains += "[$sound][a$i]concat=n=2:v=0:a=1[y$i]"
+				for (s in 0 until streams) chains += "[${label(sound, s)}][${label("a$i", s)}]concat=n=2:v=0:a=1[${label("y$i", s)}]"
 				length += durations[i]
 			}
 			video = "x$i"
 			sound = "y$i"
 		}
 		chains += "[$video]${outputFormat(settings).joinToString(",")}[video]"
-		if (settings.audio) chains += "[$sound]anull[audio]"
+		for (s in 0 until streams) chains += "[${label(sound, s)}]anull[${label("audio", s)}]"
 		return chains.joinToString(";")
 	}
 
@@ -259,7 +285,11 @@ object Ffmpeg {
 		if (settings.encoder.vaapi) addAll(VAAPI_DEVICE)
 		for (part in parts) addAll(listOf("-i", part.toString()))
 		addAll(listOf("-filter_complex", graph, "-map", "[video]"))
-		if (settings.audio) addAll(listOf("-map", "[audio]", "-c:a", settings.container.audioCodec, "-b:a", "192k"))
+		if (settings.audio) {
+			repeat(settings.audioStreams) { addAll(listOf("-map", if (it == 0) "[audio]" else "[audio_$it]")) }
+			addAll(listOf("-c:a", settings.container.audioCodec, "-b:a", "192k"))
+			addAll(audioTitleArgs(settings))
+		}
 		addAll(encodeArgs(settings))
 		addAll(containerArgs(settings, output, attachment))
 	}

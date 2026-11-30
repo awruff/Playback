@@ -204,6 +204,10 @@ object Puppet : PuppetCore() {
 		val changes = ArrayList<SlotChange>()
 		for (slot in 0 until inventory.size) sampleSlot(slot, inventory.getItem(slot), changes)
 		sampleSlot(CARRIED_SLOT, inventory.cursorItem, changes)
+		val menu = player.menu
+		menu.slots.forEachIndexed { index, slot ->
+			if (slot.inventory !== inventory) sampleSlot(menuSlot(menu.networkId, index), slot.item, changes)
+		}
 		return changes
 	}
 
@@ -224,6 +228,7 @@ object Puppet : PuppetCore() {
 				when (slot) {
 					CARRIED_SLOT -> inventory.cursorItem = decodeStack(stack)
 					in 0 until inventory.size -> inventory.setItem(slot, decodeStack(stack))
+					else -> player.menu.slots.getOrNull(menuSlotIndex(slot, player.menu.networkId))?.item = decodeStack(stack)
 				}
 			} catch (e: IOException) {
 				LOGGER.warn("Could not restore inventory slot {}", slot, e)

@@ -76,8 +76,6 @@ public final class GuiMeshCapture implements Action {
         dynamicTextures.add(texture);
     }
 
-    // poly-compose gives its glyph pages a 1x1 CPU image and writes the glyphs straight to the GPU.
-    // Copy those writes into the DynamicTexture's pixels so write() saves the real atlas.
     public static void mirror(DynamicTexture texture, ByteBuffer data, int y, int w, int h) {
         NativeImage pixels = texture.getPixels();
         if (pixels == null) {
@@ -180,7 +178,7 @@ public final class GuiMeshCapture implements Action {
         for (DynamicTexture texture : used) {
             NativeImage pixels = texture.getPixels();
             Integer id = ids.get(texture);
-            if (pixels == null || id == null) {
+            if (pixels == null || id == null || pixels.getPointer() == 0) {
                 continue;
             }
             ByteBuffer bytes = MemoryUtil.memByteBuffer(pixels.getPointer(), pixels.getWidth() * pixels.getHeight() * 4);

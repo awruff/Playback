@@ -87,7 +87,9 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.mojang.blaze3d.platform.InputConstants
 import kotlin.math.roundToInt
+import net.minecraft.client.Minecraft
 import org.polyfrost.keyframe.standalone.StandaloneConfig
+import org.polyfrost.keyframe.standalone.compat.*
 import org.polyfrost.keyframe.standalone.export.PreviewFrame
 import org.polyfrost.keyframe.standalone.export.PreviewTexture
 import org.polyfrost.keyframe.standalone.recording.RecordingInfo
@@ -384,7 +386,16 @@ internal fun ColumnScope.RecordingList() {
 	val library = Editor.library
 	when {
 		library.isNotEmpty() -> LazyColumn(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(4.dp)) {
-			items(library, key = { it.fileName }) {
+			val (clips, recordings) = library.partition { it.isClipFile }
+			items(recordings, key = { it.key }) {
+				RecordingRow(it, Modifier.animateItem(placementSpec = panelMotion(IntOffset.VisibilityThreshold)))
+			}
+			if (clips.isNotEmpty()) {
+				item(key = "clips") {
+					Label("Clips", Modifier.animateItem(placementSpec = panelMotion(IntOffset.VisibilityThreshold)).padding(top = PANEL_GAP, bottom = 4.dp), size = 15.sp, weight = FontWeight.SemiBold)
+				}
+			}
+			items(clips, key = { it.key }) {
 				RecordingRow(it, Modifier.animateItem(placementSpec = panelMotion(IntOffset.VisibilityThreshold)))
 			}
 		}
@@ -432,7 +443,10 @@ private fun RecordingRow(info: RecordingInfo, modifier: Modifier) {
 			PanelIcon("text-input", "Rename") { renaming = true }
 		}
 		AnimatedVisibility(hovered && !renaming) {
-			PanelIcon("trash", "Delete") { Editor.deleting = info }
+			PanelIcon("trash", "Delete (Shift to skip confirmation)") {
+				Editor.deleting = info
+				if (Minecraft.getInstance().hasShiftDown()) Editor.confirmDelete()
+			}
 		}
 		AnimatedVisibility(!renaming) {
 			PanelIcon("plus", "Add to the timeline") { Editor.add(info) }
@@ -451,7 +465,7 @@ private fun DeleteDialog(info: RecordingInfo) {
 		Panel(Modifier.width(DIALOG_WIDTH).pointerInput(Unit) { detectTapGestures {} }) {
 			Label("Delete \"${Editor.label(info)}\"?", size = 15.sp, weight = FontWeight.SemiBold)
 			Label(
-				"This removes the recording from your computer. It can't be undone.",
+				if (info.clip == null) "This removes the recording from your computer. It can't be undone." else "This removes the clip from your computer. It can't be undone.",
 				Modifier.padding(top = PANEL_GAP),
 				muted(),
 				lines = 2,

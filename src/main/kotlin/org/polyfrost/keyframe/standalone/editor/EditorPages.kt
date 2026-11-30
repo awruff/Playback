@@ -35,7 +35,10 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import net.minecraft.client.Minecraft
+import org.polyfrost.keyframe.standalone.compat.*
 import org.polyfrost.oneconfig.api.ui.v1.ExperimentalOneConfigUiApi
+import org.polyfrost.oneconfig.api.ui.v1.OneConfigUI
 import org.polyfrost.oneconfig.api.ui.v1.components.onClick
 import org.polyfrost.oneconfig.api.ui.v1.components.rememberInteractionSource
 import org.polyfrost.oneconfig.api.ui.v1.theme.OneConfigTheme
@@ -94,6 +97,9 @@ private fun TopBar(exporting: Boolean) {
 		PanelIcon("left-arrow", "Close the editor") { Editor.close() }
 		PageTab("Edit", !exporting, true) { Editor.exportPage = false }
 		PageTab("Export", exporting, hasClips) { Editor.exportPage = true }
+		Spacer(Modifier.weight(1f))
+		PanelIcon("settings", "Mods") { Editor.openElsewhere { OneConfigUI.open("oneconfig:mods") } }
+		PanelIcon("eye", "Video settings") { Editor.openElsewhere { Minecraft.getInstance().gui.setScreen(videoOptionsScreen(EditorScreen())) } }
 	}
 }
 

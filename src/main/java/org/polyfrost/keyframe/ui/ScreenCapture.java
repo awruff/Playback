@@ -12,6 +12,12 @@ import net.minecraft.network.chat.Component;
 import net.minecraft.network.chat.MutableComponent;
 import net.minecraft.network.chat.Style;
 import net.minecraft.network.chat.ComponentSerialization;
+//? if >=1.21.10 {
+import net.minecraft.network.chat.FontDescription;
+import net.minecraft.network.chat.contents.objects.AtlasSprite;
+import net.minecraft.network.chat.contents.objects.ObjectInfo;
+import net.minecraft.network.chat.contents.objects.PlayerSprite;
+//?}
 import net.minecraft.resources.Identifier;
 import net.minecraft.util.FormattedCharSequence;
 import net.minecraft.world.item.ItemStack;
@@ -399,7 +405,7 @@ public class ScreenCapture extends ScreenWire {
         text.accept((index, style, codePoint) -> {
             Style plain = style.withClickEvent(null).withHoverEvent(null);
             if (runStyle[0] != null && !runStyle[0].equals(plain)) {
-                result.append(Component.literal(run.toString()).withStyle(runStyle[0]));
+                appendRun(result, run, runStyle[0]);
                 run.setLength(0);
             }
             runStyle[0] = plain;
@@ -407,9 +413,22 @@ public class ScreenCapture extends ScreenWire {
             return true;
         });
         if (run.length() > 0) {
-            result.append(Component.literal(run.toString()).withStyle(runStyle[0]));
+            appendRun(result, run, runStyle[0]);
         }
         return result;
+    }
+
+    private static void appendRun(MutableComponent result, StringBuilder run, Style style) {
+        //? if >=1.21.10 {
+        ObjectInfo info = style.getFont() instanceof FontDescription.PlayerSprite(var profile, var hat) ? new PlayerSprite(profile, hat)
+            : style.getFont() instanceof FontDescription.AtlasSprite(var atlas, var sprite) ? new AtlasSprite(atlas, sprite) : null;
+        if (info != null) {
+            Style plain = style.withFont(null);
+            run.codePoints().forEach(c -> result.append(Component.object(info).withStyle(plain)));
+            return;
+        }
+        //?}
+        result.append(Component.literal(run.toString()).withStyle(style));
     }
 
 }

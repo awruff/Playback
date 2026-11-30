@@ -26,6 +26,9 @@ import androidx.compose.foundation.verticalScroll
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.key
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -40,17 +43,21 @@ import org.polyfrost.keyframe.standalone.recording.Recorder
 import org.polyfrost.oneconfig.api.ui.v1.ExperimentalOneConfigUiApi
 import org.polyfrost.oneconfig.api.ui.v1.components.Chip
 import org.polyfrost.oneconfig.api.ui.v1.components.Icon
+import org.polyfrost.oneconfig.api.ui.v1.components.Slider
 import org.polyfrost.oneconfig.api.ui.v1.components.fadingEdges
 import org.polyfrost.oneconfig.api.ui.v1.components.onClick
 import org.polyfrost.oneconfig.api.ui.v1.components.rememberInteractionSource
 import org.polyfrost.oneconfig.api.ui.v1.theme.OneConfigTheme
 import org.polyfrost.oneconfig.utils.v1.NetworkUtils
+import kotlin.math.roundToInt
 
 private val FADES = listOf(0 to "Off", 10 to "0.5s", 20 to "1s", 40 to "2s")
 private val POSITIONS = listOf(TitlePosition.TOP to "Top", TitlePosition.MIDDLE to "Middle", TitlePosition.BOTTOM to "Bottom")
 private const val MAX_TITLE_LENGTH = 80
 private val MENU_WIDTH = 190.dp
 private val MENU_ITEM_HEIGHT = 28.dp
+private const val MAX_TRACK_VOLUME = 2f
+private const val TRACK_VOLUME_STEP = 0.05f
 
 internal val inspecting: Boolean get() = Editor.selected != null || Editor.selectedTitle != null
 
@@ -102,10 +109,31 @@ private fun ClipInspector(index: Int, clip: TimelineClip) {
 		SmallHeading("Blend into the next clip")
 		FadeChips(clip.crossfade) { ticks -> Editor.changeClip(index) { it.copy(crossfade = ticks) } }
 	}
+	val tracks = info?.tracks.orEmpty()
+	if (tracks.isNotEmpty()) {
+		SmallHeading("Audio tracks")
+		tracks.forEach { track -> key(track) { TrackVolume(index, clip, track) } }
+	}
 	Row(Modifier.padding(top = 16.dp), horizontalArrangement = Arrangement.spacedBy(PANEL_GAP)) {
 		ActionButton("Duplicate", "copy-plus") { Editor.duplicate(index) }
 		ActionButton("Delete", "trash") { Editor.deleteSelected() }
 	}
+}
+
+@Composable
+private fun TrackVolume(index: Int, clip: TimelineClip, track: String) {
+	val saved = clip.volumes[track] ?: 1f
+	var volume by remember(saved) { mutableStateOf(saved) }
+	Slider(
+		volume,
+		{ volume = it },
+		Modifier.fillMaxWidth().padding(bottom = 6.dp),
+		range = 0f..MAX_TRACK_VOLUME,
+		step = TRACK_VOLUME_STEP,
+		label = track,
+		valueText = { "${(it * 100).roundToInt()}%" },
+		onValueChangeFinished = { Editor.changeClip(index) { it.copy(volumes = it.volumes + (track to volume)) } },
+	)
 }
 
 @Composable

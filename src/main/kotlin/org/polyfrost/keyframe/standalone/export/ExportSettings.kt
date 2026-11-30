@@ -29,7 +29,13 @@ data class ExportSettings(
 	val fadeIn: Float = 0f,
 	val fadeOut: Float = 0f,
 	val titles: List<TitleSpan> = emptyList(),
-)
+	val tracks: List<String> = emptyList(),
+	val trackVolumes: Map<String, Float> = emptyMap(),
+) {
+	val audioTitles: List<String> get() = if (tracks.isEmpty()) emptyList() else listOf("Mixed", "Game") + tracks
+
+	val audioStreams: Int get() = if (audio) maxOf(1, audioTitles.size) else 0
+}
 
 internal fun exportFrames(ticks: Int, fps: Int, speed: Float): Int = (ticks.toLong() * fps / (TICKS_PER_SECOND * speed.toDouble())).toInt()
 

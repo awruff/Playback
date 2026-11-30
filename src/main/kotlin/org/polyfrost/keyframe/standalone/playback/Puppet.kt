@@ -72,6 +72,12 @@ private const val FOV_CAMERA_PAYLOAD_LEN = 16
 private const val PERSPECTIVE_CAMERA_PAYLOAD_LEN = 20
 private const val CAMERA_PAYLOAD_LEN = 28
 internal const val CARRIED_SLOT = -1
+private const val MENU_SLOT = 1 shl 24
+
+internal fun menuSlot(containerId: Int, index: Int): Int = MENU_SLOT or ((containerId and 0xFFF) shl 12) or (index and 0xFFF)
+
+internal fun menuSlotIndex(slot: Int, containerId: Int): Int =
+	if ((slot and 0xFFF.inv()) == menuSlot(containerId, 0)) slot and 0xFFF else -1
 
 internal class SlotChange(val slot: Int, val stack: ByteArray)
 
@@ -546,7 +552,11 @@ object Puppet : PuppetCore() {
 		val inventory = player.inventory
 		val changes = ArrayList<SlotChange>()
 		for (slot in 0 until inventory.containerSize) sampleSlot(slot, inventory.getItem(slot), player.registryAccess(), changes)
-		sampleSlot(CARRIED_SLOT, player.containerMenu.carried, player.registryAccess(), changes)
+		val menu = player.containerMenu
+		sampleSlot(CARRIED_SLOT, menu.carried, player.registryAccess(), changes)
+		menu.slots.forEachIndexed { index, slot ->
+			if (slot.container !== inventory) sampleSlot(menuSlot(menu.containerId, index), slot.item, player.registryAccess(), changes)
+		}
 		return changes
 	}
 
@@ -568,6 +578,7 @@ object Puppet : PuppetCore() {
 				when (slot) {
 					CARRIED_SLOT -> player.containerMenu.carried = decodeStack(stack, registries)
 					in 0 until inventory.containerSize -> inventory.setItem(slot, decodeStack(stack, registries))
+					else -> player.containerMenu.slots.getOrNull(menuSlotIndex(slot, player.containerMenu.containerId))?.set(decodeStack(stack, registries))
 				}
 			} catch (e: RuntimeException) {
 				LOGGER.warn("Could not restore inventory slot {}", slot, e)

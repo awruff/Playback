@@ -44,15 +44,20 @@ import java.io.EOFException
 import java.io.IOException
 import java.lang.reflect.Modifier
 import java.nio.ByteBuffer
+import kotlin.math.floor
 
 private const val CURSOR_PAYLOAD_LEN = 16
 private const val DEBUG_OVERLAY = 1
 private const val TAB_LIST = 2
 private const val HIDE_GUI = 4
+private const val PROFILER_CHART = 8
 
 class CursorSample(override val time: Double, val x: Float, val y: Float, val guiScale: Int) : Timed {
-	val mouseX: Int get() = Math.round(x)
-	val mouseY: Int get() = Math.round(y)
+	val mouseX: Int get() = floor(x).toInt()
+	//? if >=1.21.1 {
+	val mouseY: Int get() = floor(y).toInt()
+	//?} else
+	/*val mouseY: Int get() = kotlin.math.ceil(y).toInt()*/
 }
 
 internal fun encodeCursor(partial: Float, x: Float, y: Float, guiScale: Int): ByteArray =
@@ -78,6 +83,7 @@ data class ScreenState(
 	val creativeScroll: Float,
 	val editBoxes: List<String>,
 	val scrollAreas: List<Double>,
+	val profilerChart: Boolean = false,
 )
 
 internal fun encodeScreenState(state: ScreenState): ByteArray {
@@ -86,7 +92,8 @@ internal fun encodeScreenState(state: ScreenState): ByteArray {
 		writeByte(
 			(if (state.debugOverlay) DEBUG_OVERLAY else 0) or
 				(if (state.tabList) TAB_LIST else 0) or
-				(if (state.hideGui) HIDE_GUI else 0),
+				(if (state.hideGui) HIDE_GUI else 0) or
+				(if (state.profilerChart) PROFILER_CHART else 0),
 		)
 		writeText(state.screen)
 		writeText(state.creativeTab)
@@ -111,6 +118,7 @@ internal fun decodeScreenState(payload: ByteArray): ScreenState? = try {
 			readFloat(),
 			readList { readText() },
 			readList { readDouble() },
+			flags and PROFILER_CHART != 0,
 		)
 	}
 } catch (_: IOException) {
@@ -175,6 +183,7 @@ abstract class ScreenReplayCore {
 	private var tabList = false
 	private var ownDebugOverlay = false
 	private var ownHideGui = false
+	private var ownProfilerChart = false
 
 	protected abstract fun applyToScreen(screen: Screen, state: ScreenState)
 
@@ -188,6 +197,7 @@ abstract class ScreenReplayCore {
 		val mc = Minecraft.getInstance()
 		ownDebugOverlay = mc.debugEntries.isOverlayVisible
 		ownHideGui = mc.gui.hud.isHidden
+		ownProfilerChart = mc.profilerChart
 		this.reader = reader
 		track = SampleTrack(::interpolateCursor) { generateSequence(reader::next).firstNotNullOfOrNull(::decodeCursor) }
 	}
@@ -200,7 +210,7 @@ abstract class ScreenReplayCore {
 		pending = null
 		state = null
 		tabList = false
-		showOverlays(ownDebugOverlay, ownHideGui)
+		showOverlays(ownDebugOverlay, ownHideGui, ownProfilerChart)
 	}
 
 	fun onTransition(record: ReplayRecord) {
@@ -239,7 +249,7 @@ abstract class ScreenReplayCore {
 		val state = state ?: return
 		if (Keyframe.rolling) return
 		tabList = state.tabList
-		showOverlays(state.debugOverlay, state.hideGui)
+		showOverlays(state.debugOverlay, state.hideGui, state.profilerChart)
 		val screen = (if (Keyframe.previewing) previewed else Minecraft.getInstance().gui.screen()) ?: return
 		if (screen.width == 0 || screen.javaClass.name != state.screen) return
 		try {
@@ -250,9 +260,10 @@ abstract class ScreenReplayCore {
 		}
 	}
 
-	private fun showOverlays(debugOverlay: Boolean, hideGui: Boolean) {
+	private fun showOverlays(debugOverlay: Boolean, hideGui: Boolean, profilerChart: Boolean) {
 		val mc = Minecraft.getInstance()
 		mc.debugEntries.isOverlayVisible = debugOverlay
+		mc.profilerChart = profilerChart
 		if (mc.gui.hud.isHidden != hideGui) mc.gui.hud.toggle()
 	}
 
@@ -364,6 +375,7 @@ object ScreenReplay : ScreenReplayCore() {
 				widgets.filterIsInstance<AbstractScrollArea>().map { it.scrollAmount() },
 				//?} else
 				/*widgets.filterIsInstance<AbstractSelectionList<*>>().map { it.scrollAmount },*/
+				mc.profilerChart,
 			),
 		)
 	}

@@ -70,6 +70,13 @@ abstract class KeyframeCore {
 	val active: Boolean
 		get() = session != null
 
+	private var optionsSaveDeferred = false
+
+	fun deferOptionsSave(): Boolean {
+		if (active) optionsSaveDeferred = true
+		return active
+	}
+
 	val tick: Int
 		get() = session?.tick ?: 0
 
@@ -134,6 +141,7 @@ abstract class KeyframeCore {
 		val (channel, connection) = openChannel(reader.header)
 		Puppet.begin(ReplayReader(file, protocol))
 		ScreenReplay.begin(ReplayReader(file, protocol))
+		Voice.begin(ReplayReader(file, protocol), export != null)
 		session = Session(file, reader, channel, connection, clip, export, preview)
 		started()
 	}
@@ -153,7 +161,7 @@ abstract class KeyframeCore {
 		if (!session.preview || !loaded || session.worldChanged) return false
 		val protocol = session.reader.header.protocol
 		val readers = try {
-			List(3) { ReplayReader(session.file, protocol) }
+			List(4) { ReplayReader(session.file, protocol) }
 		} catch (e: IOException) {
 			LOGGER.warn("Could not reopen {}", session.file, e)
 			return false
@@ -165,6 +173,7 @@ abstract class KeyframeCore {
 		session.reader = readers[0]
 		Puppet.begin(readers[1])
 		ScreenReplay.begin(readers[2])
+		Voice.begin(readers[3], session.export != null)
 		LocalEvents.clearLoops()
 		session.tick = 0
 		session.pending = null
@@ -192,11 +201,16 @@ abstract class KeyframeCore {
 		session.reader.close()
 		Puppet.end()
 		ScreenReplay.end()
+		Voice.end()
 		Channels.clearReplayed()
 		session.connection.disconnect(Component.literal("Keyframe ended"))
 		Minecraft.getInstance().disconnect(next, false)
 		stopped()
 		AudioCapture.disarm()
+		if (optionsSaveDeferred) {
+			optionsSaveDeferred = false
+			Minecraft.getInstance().options.save()
+		}
 	}
 
 	fun pump() {
@@ -205,6 +219,7 @@ abstract class KeyframeCore {
 	}
 
 	private fun pump(session: Session) {
+		Voice.pump(session.preview && !session.playing)
 		if (Minecraft.getInstance().level == null) session.connection.tick()
 		ScreenReplay.flush()
 
@@ -260,6 +275,7 @@ abstract class KeyframeCore {
 	private fun advance(session: Session) {
 		session.tick++
 		ticked(session.tick)
+		Voice.advance(session.tick, session.tick >= session.rollTo)
 		if (session.tick < session.rollTo && loaded) {
 			Minecraft.getInstance().gui.hud.tick(false)
 			Puppet.ageWhileRolling()

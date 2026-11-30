@@ -111,7 +111,14 @@ public abstract class ShadowReplayCore {
         recorder.endTickWithContext(true);
         //?} else
         //recorder.endTick(true);
-        Path folder = recorder.finish();
+        Path folder;
+        try {
+            folder = recorder.finish();
+        } catch (IllegalStateException e) {
+            Flashback.LOGGER.error("Unable to finish Shadow Replay recording", e);
+            requests.clear();
+            return;
+        }
         for (Request request : requests) {
             save(folder, request, mainThread);
         }

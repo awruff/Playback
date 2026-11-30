@@ -10,7 +10,7 @@ import org.spongepowered.asm.mixin.Mixin;
 abstract class Mixin_Options_Core {
 	@WrapMethod(method = "save")
 	private void keyframe$gateSave(Operation<Void> original) {
-		if (!Keyframe.INSTANCE.getActive()) {
+		if (!Keyframe.INSTANCE.deferOptionsSave()) {
 			original.call();
 		}
 	}

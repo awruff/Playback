@@ -139,6 +139,15 @@ class PuppetTest {
 		return SampleTrack(::interpolateCamera) { if (remaining.hasNext()) remaining.next() else null }
 	}
 
+	@Test
+	fun menuSlotsOnlyMatchTheirOwnMenu() {
+		val key = menuSlot(7, 40)
+		assertEquals(40, menuSlotIndex(key, 7))
+		assertEquals(-1, menuSlotIndex(key, 8))
+		assertEquals(-1, menuSlotIndex(40, 7))
+		assertEquals(-1, menuSlotIndex(CARRIED_SLOT, 7))
+	}
+
 	private fun assertCamera(yaw: Float, pitch: Float, sample: CameraSample?) {
 		assertEquals(yaw, sample!!.yaw)
 		assertEquals(pitch, sample.pitch)

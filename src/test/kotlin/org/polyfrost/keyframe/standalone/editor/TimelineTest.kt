@@ -8,6 +8,8 @@ import org.polyfrost.keyframe.standalone.recording.ReplayHeader
 import org.polyfrost.keyframe.standalone.recording.ReplayWriter
 import org.polyfrost.keyframe.standalone.recording.Thumbnail
 import org.polyfrost.keyframe.standalone.recording.activityPeak
+import org.polyfrost.keyframe.standalone.recording.encodeClip
+import org.polyfrost.keyframe.standalone.recording.encodeHighlight
 import org.polyfrost.keyframe.standalone.recording.scanRecording
 import java.nio.file.Files
 import java.nio.file.Path
@@ -295,5 +297,22 @@ class TimelineTest {
 		assertEquals(listOf<Byte>(9, 9), info.thumbnails.single().jpeg.toList())
 		assertEquals("Nov 3, 23:33", info.label)
 		assertFalse(scanRecording(path, 8).playable)
+	}
+
+	@Test
+	fun clipFilesSplitIntoOneEntryPerClip() {
+		val path = Files.createTempDirectory("keyframe").resolve("2026-11-03_23-33-20-834.clip.pbrm")
+		ReplayWriter(path, ReplayHeader(7, "26.3", UUID(0, 1), "Tester", true)).use {
+			it.write(ReplayFile.SNAPSHOT, 0, byteArrayOf(1))
+			it.write(ReplayFile.HIGHLIGHT, 300, encodeHighlight(0x55FFFF, "Bed broken"))
+			it.write(ReplayFile.CLIP, 400, encodeClip(Clip(100, 400)))
+			it.write(ReplayFile.CLIP, 2000, encodeClip(Clip(1400, 2000)))
+			it.write(ReplayFile.CLIP, 2300, encodeClip(Clip(1700, 2300)))
+		}
+
+		val entries = scanRecording(path, 7).splitClips()
+		assertEquals(listOf(listOf(Clip(100, 400)), listOf(Clip(1400, 2300))), entries.map { it.clips })
+		assertEquals(listOf("Bed broken, Nov 3, 23:33", "Clip, Nov 3, 23:34"), entries.map { it.label })
+		assertEquals(2, entries.map { it.key }.distinct().size)
 	}
 }

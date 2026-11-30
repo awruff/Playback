@@ -1,6 +1,7 @@
 package org.polyfrost.keyframe.standalone.export
 
 import net.minecraft.client.Minecraft
+import net.minecraft.client.sound.SoundCategory
 import net.minecraft.client.sound.system.SoundEngine
 import org.polyfrost.keyframe.standalone.mixin.ornithe.Mixin_SoundEngine_Audio
 import org.polyfrost.keyframe.standalone.mixin.ornithe.Mixin_SoundManager_Audio
@@ -15,6 +16,7 @@ import paulscode.sound.Library
 import paulscode.sound.SoundSystemConfig
 import paulscode.sound.libraries.ChannelLWJGLOpenAL
 import java.nio.IntBuffer
+import java.util.UUID
 import java.nio.channels.FileChannel
 import java.util.concurrent.CompletableFuture
 import java.util.concurrent.Executor
@@ -112,6 +114,14 @@ object AudioCapture {
 		context = 0L
 		return true
 	}
+
+	fun onSoundThread(task: Runnable) {
+		soundFixExecutor?.execute(task) ?: synchronized(SoundSystemConfig.THREAD_SYNC) { task.run() }
+	}
+
+	fun entityPosition(id: UUID): DoubleArray? = null
+
+	fun voiceGain(): Float = Minecraft.getInstance().options.getSoundCategoryVolume(SoundCategory.MASTER)
 
 	@JvmStatic
 	fun tick() {

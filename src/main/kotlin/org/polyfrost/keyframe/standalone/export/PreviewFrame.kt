@@ -14,6 +14,12 @@ import kotlin.math.ceil
 private const val BLACK = 0xFF000000.toInt()
 
 object PreviewFrame {
+	var fitX = 0f
+		private set
+
+	var fitScale = 0f
+		private set
+
 	fun draw(graphics: GuiGraphicsExtractor) {
 		val area = PreviewTexture.bounds ?: return
 		if (!Keyframe.previewing) return
@@ -47,9 +53,12 @@ object PreviewFrame {
 		graphics.pose().pushMatrix().translate(area.x, 0f).scale(area.scale)
 		sizes.`keyframe$setGuiScaledWidth`(area.width)
 		sizes.`keyframe$setGuiScaledHeight`(area.height)
+		fitX = area.x
+		fitScale = area.scale
 		try {
 			extract.run()
 		} finally {
+			fitScale = 0f
 			sizes.`keyframe$setGuiScaledWidth`(guiWidth)
 			sizes.`keyframe$setGuiScaledHeight`(guiHeight)
 			graphics.pose().popMatrix()

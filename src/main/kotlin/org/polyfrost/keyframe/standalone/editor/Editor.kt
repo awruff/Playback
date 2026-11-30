@@ -19,11 +19,14 @@ import org.polyfrost.keyframe.standalone.export.PreviewTexture
 import org.polyfrost.keyframe.standalone.export.ffmpegInstallRoot
 import org.polyfrost.keyframe.standalone.export.formatProblem
 import org.polyfrost.keyframe.standalone.playback.Keyframe
+import org.polyfrost.keyframe.standalone.playback.Voice
 import org.polyfrost.keyframe.standalone.recording.Clip
 import org.polyfrost.keyframe.standalone.recording.Recorder
 import org.polyfrost.keyframe.standalone.recording.RecordingInfo
 import org.polyfrost.keyframe.standalone.recording.ReplayFile
 import org.polyfrost.keyframe.standalone.recording.ReplayReader
+import org.polyfrost.keyframe.standalone.recording.copyRecords
+import org.polyfrost.keyframe.standalone.recording.decodeClip
 import org.polyfrost.keyframe.standalone.recording.scanRecording
 import org.polyfrost.oneconfig.api.hud.v1.HudManager
 import org.polyfrost.oneconfig.api.notifications.v1.Notifications
@@ -53,6 +56,7 @@ object Editor {
 	private val history = History()
 	private val scans = HashMap<Path, RecordingInfo>()
 	private var opened = false
+	private var away = false
 	private var previewFile: Path? = null
 	private var pendingFile: Path? = null
 	private var pendingTick = 0
@@ -137,6 +141,12 @@ object Editor {
 		seek(playhead)
 	}
 
+	fun openElsewhere(open: () -> Unit) {
+		stop()
+		away = true
+		open()
+	}
+
 	fun close() {
 		exportPage = false
 		leave()
@@ -157,6 +167,7 @@ object Editor {
 
 	private fun leave() {
 		opened = false
+		away = false
 		playing = false
 		reversing = false
 		deleting = null
@@ -170,10 +181,20 @@ object Editor {
 
 	fun tick() {
 		if (!opened) return
+		if (away) return comeBack()
 		exportProblem = formatProblem(StandaloneConfig.encoder, StandaloneConfig.container, StandaloneConfig.colorFormat)
 		update()
 		waiting = pendingFile != null || (Keyframe.previewing && !Keyframe.settled && !scrubbing)
 		live = Keyframe.previewing
+	}
+
+	private fun comeBack() {
+		val mc = Minecraft.getInstance()
+		when (mc.gui.screen()) {
+			null, is TitleScreen -> mc.gui.setScreen(EditorScreen())
+			!is EditorScreen -> return
+		}
+		away = false
 	}
 
 	private fun update() {
@@ -188,6 +209,7 @@ object Editor {
 		Keyframe.playing = playing && !scrubbing
 		Keyframe.speed = speed
 		Keyframe.clipSpeed = clips.getOrNull(playingIndex)?.speed ?: 1f
+		Voice.volumes = clips.getOrNull(playingIndex)?.volumes.orEmpty()
 		if (!Keyframe.settled) return
 		when {
 			scrubbing -> followScrub()
@@ -482,15 +504,20 @@ object Editor {
 
 	fun info(clip: TimelineClip): RecordingInfo? = scans[Recorder.replayFile(clip.file)]
 
-	fun label(info: RecordingInfo): String = names[info.fileName] ?: info.label
+	fun label(info: RecordingInfo): String = names[info.key] ?: info.label
 
 	fun rename(info: RecordingInfo, name: String) {
 		val trimmed = name.trim()
-		if (trimmed.isEmpty() || trimmed == info.label) names.remove(info.fileName) else names[info.fileName] = trimmed
+		if (trimmed.isEmpty() || trimmed == info.label) names.remove(info.key) else names[info.key] = trimmed
 		savePrefs()
 	}
 
-	fun clipsUsing(info: RecordingInfo): Int = clips.count { it.file == info.fileName }
+	private fun keepsFile(info: RecordingInfo): Boolean {
+		val clip = info.clip ?: return false
+		return scans[info.path]?.clips.orEmpty().any { it != clip }
+	}
+
+	fun clipsUsing(info: RecordingInfo): Int = if (keepsFile(info)) 0 else clips.count { it.file == info.fileName }
 
 	fun confirmDelete() {
 		val info = deleting ?: return
@@ -500,24 +527,34 @@ object Editor {
 			previewFile = null
 			if (Keyframe.active) Keyframe.stop(EditorScreen())
 		}
+		val keepFile = keepsFile(info)
 		try {
-			Files.deleteIfExists(info.path)
+			if (keepFile) removeClip(info.path, info.clip!!) else Files.deleteIfExists(info.path)
 		} catch (e: IOException) {
 			LOGGER.warn("Could not delete {}", info.path, e)
 			Notifications.error("Keyframe", "Could not delete this recording: ${e.message}")
 			seek(playhead)
 			return
 		}
-		scans.remove(info.path)
 		library = library - info
-		names.remove(info.fileName)
+		names.remove(info.key)
 		savePrefs()
+		if (keepFile) return seek(playhead)
+		scans.remove(info.path)
 		history.forget(info.fileName)
 		if (clipboard?.file == info.fileName) clipboard = null
 		selected = null
 		project = project.copy(clips = clips.filter { it.file != info.fileName })
 		afterEdit()
 		seek(playhead)
+	}
+
+	private fun removeClip(path: Path, clip: Clip) {
+		val file = scans.getValue(path)
+		copyRecords(path, path, protocol()) {
+			it.type != ReplayFile.CLIP || decodeClip(it.payload).let { stored -> maxOf(stored.start, file.firstTick) < clip.start || stored.end > clip.end }
+		}
+		scans[path] = file.withClips(file.clips.filter { it != clip })
 	}
 
 	private fun savePrefs() = save(prefsFile, EditorPrefs(names.toMap()))
@@ -598,11 +635,11 @@ object Editor {
 				val info = scanRecording(path, protocol)
 				mc.execute {
 					scans[path] = info
-					library = found.mapNotNull(scans::get).filter { it.playable }
+					library = found.mapNotNull(scans::get).filter { it.playable }.flatMap { it.splitClips() }
 				}
 			}
 			mc.execute {
-				library = found.mapNotNull(scans::get).filter { it.playable }
+				library = found.mapNotNull(scans::get).filter { it.playable }.flatMap { it.splitClips() }
 				scanning = false
 			}
 		}

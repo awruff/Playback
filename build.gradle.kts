@@ -32,7 +32,7 @@ base.archivesName = property("mod.id") as String
 val requiredJava = if (isOrnithe || sc.current.parsed >= "26.1") JavaVersion.VERSION_25 else JavaVersion.VERSION_21
 
 val standalone = "org/polyfrost/keyframe/standalone"
-val modernStandalone = listOf("compat/Compat", "export/AudioCapture", "playback/Keyframe", "export/PreviewFrame", "export/RunOnceTest").map { "$standalone/$it.kt" } + "$standalone/mixin/Mixin_*.java"
+val modernStandalone = listOf("compat/Compat", "export/AudioCapture", "recording/SimpleVoiceChat", "playback/Keyframe", "export/PreviewFrame", "export/RunOnceTest").map { "$standalone/$it.kt" } + "$standalone/mixin/Mixin_*.java"
 val sharedAddon = listOf("ui/UiLayout", "shadow/ShadowRecorder", "shadow/ShadowReplayZip", "shadow/ShadowReplayConfig", "shadow/ShadowReplayCore", "camera/CameraFrames", "ui/ScreenWire").flatMap { listOf("$it.java", "${it}Test.java") }
 val ornitheKeeps = listOf("standalone/", "boot/", "ornithe/", "mixin/ornithe/")
 sourceSets.configureEach {
@@ -60,6 +60,10 @@ repositories {
         forRepository { maven("https://maven.terraformersmc.com/releases") { name = "TerraformersMC" } }
         filter { includeGroup("com.terraformersmc") }
     }
+    exclusiveContent {
+        forRepository { maven("https://maven.maxhenkel.de/repository/public") { name = "MaxHenkel" } }
+        filter { includeGroup("de.maxhenkel.voicechat") }
+    }
     maven("https://repo.polyfrost.org/releases") { name = "Polyfrost" }
     maven("https://maven.cloverclient.com/releases") {
         content { includeGroup("pl.tomgirl") }
@@ -86,11 +90,13 @@ dependencies {
         modLocalRuntime("pl.tomgirl:pylon:${property("deps.pylon")}")
     } else {
         loomx.applyMojangMappings()
+        compileOnly("de.maxhenkel.voicechat:voicechat-api:2.6.20")
         modImplementation("net.fabricmc.fabric-api:fabric-api:${property("deps.fabric_api")}")
         val flashback = "maven.modrinth:flashback:${property("deps.flashback")}"
         if (findProperty("standalone") == null) modImplementation(flashback) else modCompileOnly(flashback)
     }
 
+    implementation(include("io.github.jaredmdobson:concentus:1.0.2")!!)
     modImplementation("net.fabricmc:fabric-loader:${property("deps.fabric_loader")}")
     modImplementation("net.fabricmc:fabric-language-kotlin:${property("deps.fabric_kotlin")}")
     modImplementation("org.polyfrost.oneconfig:${sc.current.project}-${if (isOrnithe) "ornithe" else "fabric"}:${property("deps.oneconfig")}")
@@ -172,6 +178,7 @@ val skippedStandaloneMixins = buildList {
         "Mixin_Graphics_Blit",
         "Mixin_Graphics_Editor",
         "Mixin_GuiRenderer_Editor",
+        "Mixin_HudCapture_VanillaHud",
         "Mixin_LevelRenderer_Export",
         "Mixin_RenderSection_Export",
         "Mixin_SectionTask_Export",
@@ -218,6 +225,7 @@ tasks {
             if (ornithe) {
                 (mod["depends"] as MutableMap<*, *>).remove("fabric-api")
                 (mod["entrypoints"] as MutableMap<*, *>).remove("mixinsquared")
+                (mod["entrypoints"] as MutableMap<*, *>).remove("voicechat")
                 mod.remove("accessWidener")
                 for (key in listOf("suggests", "breaks")) {
                     @Suppress("UNCHECKED_CAST")

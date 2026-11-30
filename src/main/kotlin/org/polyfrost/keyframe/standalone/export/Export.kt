@@ -21,6 +21,8 @@ import org.polyfrost.keyframe.standalone.mixin.Mixin_SectionTask_Export
 import org.polyfrost.keyframe.standalone.StandaloneConfig
 import org.polyfrost.keyframe.standalone.compat.*
 import org.polyfrost.keyframe.standalone.playback.Keyframe
+import org.polyfrost.keyframe.standalone.playback.Voice
+import org.polyfrost.oneconfig.api.hud.v1.HudManager
 import org.polyfrost.oneconfig.api.notifications.v1.Notifications
 import org.slf4j.LoggerFactory
 import java.io.IOException
@@ -205,7 +207,9 @@ object Export {
 
 		if (session.settings.audio) {
 			try {
-				AudioCapture.render(audioSamples(session.frame.toLong(), session.settings.fps), session.pcmOut.takeIf { session.frame >= 0 })
+				val samples = audioSamples(session.frame.toLong(), session.settings.fps)
+				AudioCapture.render(samples, session.pcmOut.takeIf { session.frame >= 0 })
+				Voice.render(samples, session.trackOut.takeIf { session.frame >= 0 })
 			} catch (e: Exception) {
 				abort(session, e.message ?: e.toString())
 				return
@@ -240,6 +244,15 @@ object Export {
 
 	@JvmStatic
 	fun nanos(): Long = Util.getNanos()
+
+	@JvmStatic
+	fun fps(): Int = session?.settings?.fps ?: 0
+
+	@JvmStatic
+	fun discardsFrame(): Boolean {
+		val session = session ?: return false
+		return session.armed && session.frame >= 0 && !session.readyBefore && System.nanoTime() - session.lastReady < READINESS_TIMEOUT
+	}
 
 	@JvmStatic
 	fun partialTick(): Float = session?.schedule?.partial() ?: 0f
@@ -503,8 +516,10 @@ object Export {
 			}
 
 			session.pcmOut?.close()
+			session.trackOut.values.forEach(FileChannel::close)
 			val pcm = session.pcm.takeIf { session.settings.audio }
-			val mux = launch(Ffmpeg.muxCommand(session.ffmpeg, session.video, pcm, session.settings, session.muxed, session.totalFrames), session.log)
+			val tracks = session.settings.tracks.mapNotNull { session.trackPcm[it] }
+			val mux = launch(Ffmpeg.muxCommand(session.ffmpeg, session.video, pcm, session.settings, session.muxed, session.totalFrames, tracks), session.log)
 			mux.outputStream.close()
 			val muxExit = mux.waitFor()
 			if (muxExit != 0) {
@@ -515,6 +530,7 @@ object Export {
 			Files.move(session.muxed, session.output, StandardCopyOption.ATOMIC_MOVE)
 			Files.deleteIfExists(session.video)
 			Files.deleteIfExists(session.pcm)
+			session.trackPcm.values.forEach(Files::deleteIfExists)
 			Files.deleteIfExists(session.log)
 			val seconds = (session.endTime - session.startTime) / NANOS_PER_SECOND.toDouble()
 			LOGGER.info(
@@ -564,6 +580,8 @@ object Export {
 
 	private fun deleteTemps(session: Session) {
 		session.pcmOut?.close()
+		session.trackOut.values.forEach(FileChannel::close)
+		session.trackPcm.values.forEach(Files::deleteIfExists)
 		Files.deleteIfExists(session.video)
 		Files.deleteIfExists(session.pcm)
 		Files.deleteIfExists(session.muxed)
@@ -602,6 +620,8 @@ object Export {
 		window.height = size.height()
 		resizeRenderTargets(size.width(), size.height())
 		mc.resizeGui()
+		HudManager.viewport = null
+		HudManager.invalidate()
 	}
 
 	private fun launch(command: List<String>, log: Path): Process =
@@ -643,6 +663,8 @@ object Export {
 		val output: Path = Path.of("$stem.${settings.container.extension}")
 
 		val pcmOut: FileChannel? = if (settings.audio) FileChannel.open(pcm, StandardOpenOption.CREATE, StandardOpenOption.WRITE) else null
+		val trackPcm: Map<String, Path> = if (settings.audio) settings.tracks.withIndex().associate { (i, track) -> track to Path.of("$stem.tmp.$i.pcm") } else emptyMap()
+		val trackOut: Map<String, FileChannel> = trackPcm.mapValues { FileChannel.open(it.value, StandardOpenOption.CREATE, StandardOpenOption.WRITE) }
 		val pixels = ByteArray(settings.width * settings.height * 4)
 		val frameBytes = if (nv12 != null) settings.width * settings.height * 3 / 2 else pixels.size
 		val process = launch(Ffmpeg.videoCommand(ffmpeg, settings, video, nv12 != null, totalFrames), log)

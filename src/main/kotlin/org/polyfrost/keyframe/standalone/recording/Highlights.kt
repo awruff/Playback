@@ -1,6 +1,8 @@
 package org.polyfrost.keyframe.standalone.recording
 
+import net.minecraft.client.Minecraft
 import org.polyfrost.keyframe.standalone.StandaloneConfig
+import org.polyfrost.keyframe.standalone.compat.*
 import org.polyfrost.keyframe.standalone.editor.TICKS_PER_SECOND
 import org.polyfrost.keyframe.standalone.playback.Keyframe
 
@@ -10,7 +12,6 @@ import net.fabricmc.fabric.api.client.event.lifecycle.v1.ClientTickEvents
 import net.fabricmc.fabric.api.client.message.v1.ClientReceiveMessageEvents
 import net.fabricmc.fabric.api.event.client.player.ClientPlayerBlockBreakEvents
 import net.fabricmc.fabric.api.event.player.AttackEntityCallback
-import net.minecraft.client.Minecraft
 import net.minecraft.core.BlockPos
 import net.minecraft.tags.BlockTags
 import net.minecraft.world.InteractionResult
@@ -112,7 +113,9 @@ internal fun record(kind: HighlightKind, now: Int) {
 	}
 	if (!StandaloneConfig.shadowReplay || !wanted) return
 	val clip = highlightClip(now, StandaloneConfig.afterHighlight, StandaloneConfig.clipLength)
-	Recorder.requestClip(clip.start, clip.end)
+	if (Recorder.requestClip(clip.start, clip.end)) {
+		Minecraft.getInstance().player?.sendOverlayMessage("Clipping ${kind.label.lowercase()}")
+	}
 }
 
 //? if >=1.21.1 {

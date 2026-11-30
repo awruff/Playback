@@ -2,10 +2,12 @@ package org.polyfrost.keyframe.standalone.export
 
 import net.minecraft.client.Minecraft
 import net.minecraft.client.sounds.SoundEngineExecutor
+import net.minecraft.sounds.SoundSource
 import org.lwjgl.openal.ALC10
 import org.lwjgl.openal.SOFTLoopback
 import org.lwjgl.system.MemoryStack
 import java.nio.IntBuffer
+import java.util.UUID
 import java.nio.channels.FileChannel
 import java.util.concurrent.CompletableFuture
 import java.util.concurrent.ExecutionException
@@ -79,6 +81,20 @@ object AudioCapture {
 		if (armed) loads.addLast(load)
 		return load
 	}
+
+	fun onSoundThread(task: Runnable) {
+		if (::executor.isInitialized) executor.execute(task)
+	}
+
+	fun entityPosition(id: UUID): DoubleArray? =
+		runCatching { Minecraft.getInstance().level?.entitiesForRendering()?.firstOrNull { it.uuid == id }?.eyePosition }.getOrNull()?.let { doubleArrayOf(it.x, it.y, it.z) }
+
+	fun voiceGain(): Float =
+		//? if >=1.21.10 {
+		Minecraft.getInstance().options.getFinalSoundSourceVolume(SoundSource.VOICE)
+		//?} else {
+		/*Minecraft.getInstance().options.getSoundSourceVolume(SoundSource.VOICE)
+		*///?}
 
 	@JvmStatic
 	fun tick() {

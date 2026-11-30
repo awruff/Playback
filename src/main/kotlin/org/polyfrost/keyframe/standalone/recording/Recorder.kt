@@ -27,7 +27,9 @@ import org.slf4j.LoggerFactory
 import java.io.IOException
 import java.nio.file.Files
 import java.nio.file.Path
+import java.nio.file.StandardCopyOption
 import java.time.LocalDateTime
+import java.util.concurrent.Executors
 
 object Recorder {
 	private val LOGGER = LoggerFactory.getLogger(Standalone.MOD_ID)
@@ -36,12 +38,17 @@ object Recorder {
 		get() = Minecraft.getInstance().gameDirectory.toPath().resolve("keyframe/recordings")
 
 	val clipsDirectory: Path
-		get() = directory.resolveSibling("clips")
+		get() = Minecraft.getInstance().gameDirectory.toPath().resolve(StandaloneConfig.clipsFolder.trim().ifEmpty { "keyframe/clips" })
 
 	private const val CLIP_SUFFIX = ".clip.${ReplayFile.EXTENSION}"
 
 	fun replayFile(name: String): Path =
 		if (name.endsWith(CLIP_SUFFIX)) clipsDirectory.resolve(name) else directory.resolve(name)
+
+	private fun clipFile(path: Path): Path =
+		clipsDirectory.resolve(path.fileName.toString().removeSuffix(".${ReplayFile.EXTENSION}") + CLIP_SUFFIX)
+
+	private val saver = Executors.newSingleThreadExecutor { Thread(it, "Keyframe Clip Saver").apply { isDaemon = true } }
 
 	@Volatile
 	private var writer: ReplayWriter? = null
@@ -104,7 +111,9 @@ object Recorder {
 			hasRecording = false
 			lastClipTick = -1
 			Channels.resetWritten()
+			OpusFrames.reset()
 			this.writer = writer
+			ExternalAudio.start()
 			runCatching { Keyframe.sampleChatHistory() }.getOrNull()?.let { writer.write(ReplayFile.CHAT_HISTORY, currentTick, it) }
 		} catch (e: IOException) {
 			LOGGER.error("Could not open recording", e)
@@ -164,6 +173,17 @@ object Recorder {
 		writer.write(ReplayFile.SCREEN_TRANSITION, currentTick, name.toByteArray(Charsets.UTF_8))
 	}
 
+	@JvmStatic
+	@JvmOverloads
+	fun writeVoice(stream: Int, pcm: ShortArray?, stereo: Boolean, position: VoicePosition? = null, track: String = VOICE_CHAT_TRACK) {
+		val writer = writer ?: return
+		if (pcm == null || pcm.all { it == 0.toShort() }) return
+		if (track == VOICE_CHAT_TRACK && !StandaloneConfig.recordVoice) return
+		val tick = currentTick
+		val opus = OpusFrames.encode(stream, pcm, stereo) ?: return
+		writer.write(ReplayFile.VOICE, tick, encodeVoice(VoiceFrame(stream, track, stereo, position, opus)))
+	}
+
 	fun writeHighlight(colour: Int, description: String) {
 		writer?.write(ReplayFile.HIGHLIGHT, currentTick, encodeHighlight(colour, description))
 	}
@@ -200,9 +220,23 @@ object Recorder {
 
 	private fun writeClip(clip: Clip) {
 		val writer = writer ?: return
-		lastClipTick = currentTick
-		writer.write(ReplayFile.CLIP, currentTick, encodeClip(clip))
-		if (writer.failure == null) ShadowReplay.announceSaved()
+		val path = path ?: return
+		val tick = currentTick
+		val protocol = protocol
+		val target = clipFile(path)
+		lastClipTick = tick
+		writer.write(ReplayFile.CLIP, tick, encodeClip(clip))
+		writer.afterFlush { saver.execute { saveClip(path, target, protocol, tick) } }
+	}
+
+	private fun saveClip(path: Path, target: Path, protocol: Int, tick: Int) {
+		try {
+			Files.createDirectories(target.parent)
+			copyRecords(path, target, protocol) { it.type != ReplayFile.MARKER && it.tick <= tick }
+			ShadowReplay.announceSaved()
+		} catch (e: IOException) {
+			LOGGER.warn("Could not save clip from {}", path, e)
+		}
 	}
 
 	private fun writeHeldClips() {
@@ -213,7 +247,7 @@ object Recorder {
 	@Synchronized
 	fun close(connection: Connection) {
 		if (connection !== this.connection) return
-		if (recording && StandaloneConfig.recordMainMenu) detach() else finish()
+		if (recording && StandaloneConfig.recordMainMenu) detach() else finish(wait = false)
 	}
 
 	private fun detach() {
@@ -226,11 +260,13 @@ object Recorder {
 	}
 
 	@Synchronized
-	fun finish() {
+	@JvmOverloads
+	fun finish(wait: Boolean = true) {
 		val writer = writer ?: return
 		if (recording) marker(ReplayFile.MARKER_STOP)
 		recording = false
 		writeHeldClips()
+		ExternalAudio.stop()
 		this.writer = null
 		this.connection = null
 		screenStates.reset()
@@ -238,21 +274,28 @@ object Recorder {
 		LocalEvents.forgetLoops()
 		writer.close()
 		writer.failure?.let { LOGGER.error("Recording stopped early", it) }
-		try {
-			split(path!!)
-		} catch (e: IOException) {
-			LOGGER.warn("Could not sort {} into clips and recordings", path, e)
+		val path = path!!
+		val lastClipTick = lastClipTick
+		val hasRecording = hasRecording
+		val protocol = protocol
+		val saving = saver.submit {
+			try {
+				split(path, lastClipTick, hasRecording, protocol)
+			} catch (e: IOException) {
+				LOGGER.warn("Could not sort {} into clips and recordings", path, e)
+			}
 		}
+		if (wait) saving.get()
 	}
 
-	private fun split(path: Path) {
-		val clips = clipsDirectory.resolve(path.fileName.toString().removeSuffix(".${ReplayFile.EXTENSION}") + CLIP_SUFFIX)
+	private fun split(path: Path, lastClipTick: Int, hasRecording: Boolean, protocol: Int) {
+		val clips = clipFile(path)
 		when {
 			lastClipTick < 0 && !hasRecording -> Files.deleteIfExists(path)
 			lastClipTick < 0 -> {}
 			!hasRecording -> {
 				Files.createDirectories(clipsDirectory)
-				Files.move(path, clips)
+				Files.move(path, clips, StandardCopyOption.REPLACE_EXISTING)
 			}
 			else -> {
 				Files.createDirectories(clipsDirectory)

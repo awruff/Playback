@@ -61,6 +61,7 @@ object ScreenReplay : ScreenReplayCore() {
 				(creative as Mixin_CreativeInventoryScreen_ScreenState?)?.`keyframe$getScrollPosition`() ?: 0f,
 				screen?.let { widgets<TextFieldWidget>(it) }.orEmpty().map { redactCommand(it.text) },
 				screen?.let { widgets<ListWidget>(it) }.orEmpty().map { (it as Mixin_ListWidget_ScreenState).`keyframe$getScrollAmount`().toDouble() },
+				mc.profilerChart,
 			),
 		)
 	}

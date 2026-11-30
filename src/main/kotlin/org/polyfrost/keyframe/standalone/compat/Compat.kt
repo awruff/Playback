@@ -22,6 +22,7 @@ import org.polyfrost.keyframe.standalone.mixin.Mixin_GlBuffer_Export
 import net.minecraft.client.Minecraft
 import net.minecraft.client.gui.GuiGraphicsExtractor
 import net.minecraft.client.gui.screens.Screen
+import net.minecraft.client.gui.screens.options.VideoSettingsScreen
 import net.minecraft.client.player.LocalPlayer
 import net.minecraft.network.chat.Component
 import net.minecraft.util.TimeSource
@@ -196,6 +197,14 @@ internal fun Screen.resize(width: Int, height: Int) = resize(Minecraft.getInstan
 internal val SoundInstance.identifier get() = location
 *///?}
 
+internal fun videoOptionsScreen(parent: Screen): Screen = Minecraft.getInstance().let { VideoSettingsScreen(parent, it, it.options) }
+
+internal var Minecraft.profilerChart: Boolean
+	get() = debugOverlay.showProfilerChart()
+	set(value) {
+		if (value != profilerChart) debugOverlay.toggleProfilerChart()
+	}
+
 //? if <1.21.10 {
 /*internal fun ClientPacketListener.hasClientLoaded(): Boolean = true
 
@@ -204,6 +213,8 @@ internal fun Window.handle(): Long = window
 internal fun Minecraft.hasControlDown() = Screen.hasControlDown()
 
 internal fun Minecraft.hasAltDown() = Screen.hasAltDown()
+
+internal fun Minecraft.hasShiftDown() = Screen.hasShiftDown()
 
 internal val Minecraft.debugEntries get() = DebugEntries
 

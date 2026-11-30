@@ -1,5 +1,6 @@
 package org.polyfrost.keyframe.standalone.recording
 
+import org.polyfrost.keyframe.standalone.editor.TICKS_PER_SECOND
 import java.io.IOException
 import java.nio.file.Path
 import java.time.LocalDateTime
@@ -24,19 +25,29 @@ class RecordingInfo(
 	val highlights: List<Highlight>,
 	val playable: Boolean,
 	val thumbnails: List<Thumbnail> = emptyList(),
+	val clip: Clip? = null,
+	val tracks: List<String> = emptyList(),
 ) {
 	val fileName: String get() = path.fileName.toString()
-	val label: String get() = recordingLabel(path)
+	val isClipFile: Boolean get() = path.nameWithoutExtension.endsWith(".clip")
+	val key: String get() = if (clip == null) fileName else "$fileName#${clip.start}-${clip.end}"
+	val label: String
+		get() = if (clip == null) recordingLabel(path) else recordingLabel(path, clip, highlights.lastOrNull { it.tick in clip.start..clip.end }?.description ?: "Clip")
+
+	fun withClips(clips: List<Clip>, clip: Clip? = null) =
+		RecordingInfo(path, clips, firstTick, lastTick, activity, screens, highlights, playable, thumbnails, clip, tracks)
+
+	fun splitClips(): List<RecordingInfo> = if (!isClipFile || clips.isEmpty()) listOf(this) else clips.map { withClips(listOf(it), it) }
 }
 
-internal fun recordingLabel(path: Path): String {
+internal fun recordingLabel(path: Path, clip: Clip? = null, kind: String = "Clip"): String {
 	val stem = path.nameWithoutExtension.removeSuffix(".clip")
 	val label = try {
-		LABEL.format(LocalDateTime.parse(stem, FILE_STAMP))
+		LABEL.format(LocalDateTime.parse(stem, FILE_STAMP).plusSeconds(((clip?.start ?: 0) / TICKS_PER_SECOND).toLong()))
 	} catch (_: DateTimeParseException) {
 		stem
 	}
-	return if (stem == path.nameWithoutExtension) label else "Clip, $label"
+	return if (stem == path.nameWithoutExtension) label else "$kind, $label"
 }
 
 internal fun scanRecording(path: Path, protocol: Int): RecordingInfo {
@@ -49,6 +60,7 @@ internal fun scanRecording(path: Path, protocol: Int): RecordingInfo {
 	val screens = mutableListOf<Clip>()
 	val highlights = mutableListOf<Highlight>()
 	val thumbnails = mutableListOf<Thumbnail>()
+	val tracks = LinkedHashSet<String>()
 	val packets = ArrayList<Long>()
 	var clipStart = -1
 	var screenStart = -1
@@ -76,6 +88,7 @@ internal fun scanRecording(path: Path, protocol: Int): RecordingInfo {
 				ReplayFile.CLIP -> clips += decodeClip(record.payload)
 				ReplayFile.HIGHLIGHT -> highlights += decodeHighlight(record.tick, record.payload)
 				ReplayFile.THUMBNAIL -> decodeThumbnail(record.payload)?.let { thumbnails += it }
+				ReplayFile.VOICE -> runCatching { voiceTrack(record.payload) }.getOrNull()?.let(tracks::add)
 				ReplayFile.SCREEN_TRANSITION -> {
 					if (screenStart >= 0) screens += Clip(screenStart, record.tick)
 					screenStart = if (record.payload.isEmpty()) -1 else record.tick
@@ -88,7 +101,7 @@ internal fun scanRecording(path: Path, protocol: Int): RecordingInfo {
 	val firstTick = maxOf(first, 0)
 	return RecordingInfo(
 		path,
-		clips.map { Clip(maxOf(it.start, firstTick), it.end) }.filter { it.end > it.start },
+		clips.map { Clip(maxOf(it.start, firstTick), it.end) }.filter { it.end > it.start }.fold(emptyList(), ::mergeClip).sortedBy { it.start },
 		firstTick,
 		last,
 		normalizeActivity(packets),
@@ -96,6 +109,7 @@ internal fun scanRecording(path: Path, protocol: Int): RecordingInfo {
 		highlights,
 		true,
 		thumbnails.sortedBy { it.tick },
+		tracks = tracks.toList(),
 	)
 }
 

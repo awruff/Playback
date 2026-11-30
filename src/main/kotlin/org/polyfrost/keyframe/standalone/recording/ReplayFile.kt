@@ -34,7 +34,8 @@ object ReplayFile {
 	const val CHANNEL = 13
 	const val THUMBNAIL = 14
 	const val CHAT_HISTORY = 15
-	const val LAST_TYPE = CHAT_HISTORY
+	const val VOICE = 16
+	const val LAST_TYPE = VOICE
 
 	const val MARKER_STOP: Byte = 0
 	const val MARKER_START: Byte = 1
@@ -70,6 +71,58 @@ internal fun encodeClip(clip: Clip): ByteArray = ByteBuffer.allocate(CLIP_PAYLOA
 
 internal fun decodeClip(payload: ByteArray): Clip = ByteBuffer.wrap(payload).run { Clip(int, int) }
 
+class VoicePosition(val entity: UUID?, val x: Double, val y: Double, val z: Double, val distance: Float)
+
+class VoiceFrame(val stream: Int, val track: String, val stereo: Boolean, val position: VoicePosition?, val opus: ByteArray)
+
+private const val VOICE_MONO = 0
+private const val VOICE_STEREO = 1
+private const val VOICE_LOCATED = 2
+private const val VOICE_ENTITY = 3
+
+internal fun encodeVoice(frame: VoiceFrame): ByteArray {
+	val position = frame.position
+	val bytes = ByteArrayOutputStream()
+	DataOutputStream(bytes).run {
+		writeInt(frame.stream)
+		writeUTF(frame.track)
+		writeByte(
+			when {
+				position?.entity != null -> VOICE_ENTITY
+				position != null -> VOICE_LOCATED
+				frame.stereo -> VOICE_STEREO
+				else -> VOICE_MONO
+			},
+		)
+		position?.entity?.let {
+			writeLong(it.mostSignificantBits)
+			writeLong(it.leastSignificantBits)
+		}
+		position?.let {
+			writeDouble(it.x)
+			writeDouble(it.y)
+			writeDouble(it.z)
+			writeFloat(it.distance)
+		}
+		write(frame.opus)
+	}
+	return bytes.toByteArray()
+}
+
+internal fun decodeVoice(payload: ByteArray): VoiceFrame = DataInputStream(ByteArrayInputStream(payload)).run {
+	val stream = readInt()
+	val track = readUTF()
+	val kind = readByte().toInt()
+	val entity = if (kind == VOICE_ENTITY) UUID(readLong(), readLong()) else null
+	val position = if (kind == VOICE_ENTITY || kind == VOICE_LOCATED) VoicePosition(entity, readDouble(), readDouble(), readDouble(), readFloat()) else null
+	VoiceFrame(stream, track, kind == VOICE_STEREO, position, readAllBytes())
+}
+
+internal fun voiceTrack(payload: ByteArray): String = DataInputStream(ByteArrayInputStream(payload)).run {
+	readInt()
+	readUTF()
+}
+
 internal fun encodeHighlight(colour: Int, description: String): ByteArray {
 	val bytes = ByteArrayOutputStream()
 	DataOutputStream(bytes).run {
@@ -83,7 +136,7 @@ internal fun decodeHighlight(tick: Int, payload: ByteArray): Highlight =
 	DataInputStream(ByteArrayInputStream(payload)).run { Highlight(tick, readInt(), readUTF()) }
 
 class ReplayWriter(path: Path, header: ReplayHeader) : Closeable {
-	private val queue = LinkedBlockingQueue<ReplayRecord>()
+	private val queue = LinkedBlockingQueue<Any>()
 	private val output = Files.newOutputStream(path, StandardOpenOption.CREATE_NEW, StandardOpenOption.WRITE)
 	private val raw = ByteArrayOutputStream()
 	private val thread = Thread(::drain, "Keyframe Recorder")
@@ -111,6 +164,10 @@ class ReplayWriter(path: Path, header: ReplayHeader) : Closeable {
 		}
 	}
 
+	fun afterFlush(action: Runnable) {
+		if (failure == null) queue.add(action)
+	}
+
 	override fun close() {
 		queue.add(END)
 		thread.join()
@@ -120,9 +177,14 @@ class ReplayWriter(path: Path, header: ReplayHeader) : Closeable {
 		try {
 			output.use {
 				while (true) {
-					val record = queue.take()
-					if (record === END) break
-					append(record)
+					when (val item = queue.take()) {
+						END -> break
+						is Runnable -> {
+							flushChunk()
+							item.run()
+						}
+						else -> append(item as ReplayRecord)
+					}
 				}
 				flushChunk()
 			}

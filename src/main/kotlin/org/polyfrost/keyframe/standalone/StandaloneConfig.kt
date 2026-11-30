@@ -87,6 +87,12 @@ object StandaloneConfig : Config("keyframe-standalone.json", "assets/keyframe/ic
 	@Switch(title = "Keep recording through the main menu", description = "Leaving a server doesn't finish the recording, so the main menu and the next server you join end up in the same replay", category = "Recording")
 	var recordMainMenu = true
 
+	@Switch(title = "Record voice chat", description = "Saves what you hear and say in Simple Voice Chat and PolyPlus party voice", category = "Recording")
+	var recordVoice = true
+
+	@Switch(title = "Record microphone", description = "Saves your default microphone as its own track", category = "Recording")
+	var recordMicrophone = false
+
 	@Keybind(title = "Toggle recording", description = "Starts or stops recording. Works on the title screen, where it finishes the recording", category = "Recording")
 	var recordKey: OneConfigKeybind = KeybindHelper.builder().key(InputConstants.KEY_F9).name("Toggle recording").category("Keyframe").inScreens()
 		.action(Recorder::toggle).register()
@@ -103,6 +109,9 @@ object StandaloneConfig : Config("keyframe-standalone.json", "assets/keyframe/ic
 
 	@Switch(title = "Notify when a clip is saved", category = "Shadow Replay")
 	var clipNotifications = true
+
+	@Text(title = "Clips folder", description = "Empty saves to keyframe/clips", category = "Shadow Replay")
+	var clipsFolder = ""
 
 	@Slider(title = "Seconds after highlight", description = "How much of each highlight clip comes after the event", min = 0f, max = 15f, step = 1f, category = "Shadow Replay", subcategory = "Highlights")
 	var afterHighlight = 3

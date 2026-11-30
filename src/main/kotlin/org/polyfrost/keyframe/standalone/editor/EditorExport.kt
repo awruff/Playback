@@ -74,6 +74,8 @@ object EditorExport {
 			fadeIn = clip.fadeIn.toFloat() / TICKS_PER_SECOND,
 			fadeOut = clip.fadeOut.toFloat() / TICKS_PER_SECOND,
 			titles = titles,
+			tracks = job.clips.flatMap { Editor.info(it)?.tracks.orEmpty() }.distinct(),
+			trackVolumes = clip.volumes,
 		)
 	}
 

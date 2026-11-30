@@ -48,6 +48,18 @@ class ReplayFileTest {
 	}
 
 	@Test
+	fun afterFlushMakesRecordsReadableWhileOpen() {
+		val path = dir.resolve("live.pbrm")
+		val writer = ReplayWriter(path, header)
+		val flushed = java.util.concurrent.CountDownLatch(1)
+		writer.write(ReplayFile.EVENT, 3, byteArrayOf(1))
+		writer.afterFlush { flushed.countDown() }
+		flushed.await()
+		ReplayReader(path, header.protocol).use { assertEquals(3, it.next()!!.tick) }
+		writer.close()
+	}
+
+	@Test
 	fun screenStateRecordsSurviveTheFile() {
 		val state = ScreenState(false, true, false, "chat", "", 0f, listOf("draft"), listOf(3.0))
 		val path = write("state.pbrm") { it.write(ReplayFile.SCREEN_STATE, 4, encodeScreenState(state)) }
@@ -309,6 +321,34 @@ class ReplayFileTest {
 		var offset = write("empty-${bytes.size}.pbrm") {}.fileSize().toInt()
 		repeat(index) { offset += 16 + ByteBuffer.wrap(bytes).getInt(offset) }
 		return offset
+	}
+
+	@Test
+	fun voiceKeepsTrackPositionAndAudio() {
+		val opus = byteArrayOf(9, 8, 7)
+		val entity = decodeVoice(encodeVoice(VoiceFrame(7, "Voice chat", false, VoicePosition(UUID(3, 4), 1.5, -64.0, 9.25, 48f), opus)))
+		assertEquals(7, entity.stream)
+		assertEquals("Voice chat", entity.track)
+		assertEquals(UUID(3, 4), entity.position?.entity)
+		assertEquals(listOf(1.5, -64.0, 9.25, 48.0), entity.position!!.run { listOf(x, y, z, distance.toDouble()) })
+		assertContentEquals(opus, entity.opus)
+		val located = decodeVoice(encodeVoice(VoiceFrame(8, "Voice chat", false, VoicePosition(null, 2.0, 3.0, 4.0, 24f), opus))).position!!
+		assertNull(located.entity)
+		assertEquals(listOf(2.0, 3.0, 4.0, 24.0), listOf(located.x, located.y, located.z, located.distance.toDouble()))
+		val app = encodeVoice(VoiceFrame(2, "Spotify", true, null, opus))
+		assertEquals("Spotify", voiceTrack(app))
+		assertEquals(true, decodeVoice(app).stereo)
+		assertNull(decodeVoice(app).position)
+	}
+
+	@Test
+	fun opusRoundTripKeepsSignal() {
+		val pcm = ShortArray(FRAME_SAMPLES * 2) { (kotlin.math.sin(it / 2 * 0.1) * 8000).toInt().toShort() }
+		val decoder = OpusFrames.decoder(true)
+		val decoded = (0 until 5).map { OpusFrames.decode(decoder, OpusFrames.encode(1, pcm, true)!!, true) }.last()
+		assertEquals(pcm.size, decoded.size)
+		assert(decoded.maxOf { kotlin.math.abs(it.toInt()) } > 4000)
+		assertNull(OpusFrames.encode(1, ShortArray(10), false))
 	}
 
 	private fun readAll(path: Path): List<Int> = ReplayReader(path, header.protocol).use { reader ->

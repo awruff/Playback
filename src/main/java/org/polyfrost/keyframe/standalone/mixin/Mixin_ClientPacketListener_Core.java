@@ -1,5 +1,12 @@
 package org.polyfrost.keyframe.standalone.mixin;
 
+//? if >=1.21.5 {
+import com.llamalad7.mixinextras.injector.ModifyExpressionValue;
+import com.llamalad7.mixinextras.sugar.Local;
+import net.minecraft.network.protocol.game.ClientboundPlayerChatPacket;
+import org.polyfrost.keyframe.standalone.playback.Keyframe;
+import org.objectweb.asm.Opcodes;
+//?}
 import net.minecraft.client.multiplayer.ClientPacketListener;
 import org.polyfrost.keyframe.standalone.recording.Recorder;
 import org.spongepowered.asm.mixin.Mixin;
@@ -13,4 +20,11 @@ abstract class Mixin_ClientPacketListener_Core {
 	private void keyframe$closeRecording(CallbackInfo ci) {
 		Recorder.INSTANCE.close(((ClientPacketListener) (Object) this).getConnection());
 	}
+
+	//? if >=1.21.5 {
+	@ModifyExpressionValue(method = "handlePlayerChat", at = @At(value = "FIELD", target = "Lnet/minecraft/client/multiplayer/ClientPacketListener;nextChatIndex:I", opcode = Opcodes.GETFIELD))
+	private int keyframe$followReplayChatIndex(int expected, @Local(argsOnly = true) ClientboundPlayerChatPacket packet) {
+		return Keyframe.INSTANCE.getActive() ? packet.globalIndex() : expected;
+	}
+	//?}
 }

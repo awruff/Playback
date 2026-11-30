@@ -13,9 +13,12 @@ import net.fabricmc.fabric.api.client.event.lifecycle.v1.ClientLifecycleEvents
 import net.fabricmc.fabric.api.client.event.lifecycle.v1.ClientTickEvents
 import net.fabricmc.fabric.api.client.screen.v1.ScreenEvents
 import net.fabricmc.fabric.api.client.screen.v1.Screens
+import net.minecraft.client.Minecraft
 import net.minecraft.client.gui.components.Button
+import net.minecraft.client.gui.screens.PauseScreen
 import net.minecraft.client.gui.screens.TitleScreen
 import net.minecraft.network.chat.Component
+import org.polyfrost.keyframe.standalone.compat.*
 //?} else {
 /*import com.mojang.brigadier.builder.LiteralArgumentBuilder
 import org.polyfrost.oneconfig.internal.legacy.command.ClientCommandRegistrationCallback
@@ -45,6 +48,13 @@ object Standalone : ClientModInitializer {
 		ScreenEvents.AFTER_INIT.register { _, screen, _, _ ->
 			if (screen is TitleScreen) {
 				Screens.getWidgets(screen).add(Button.builder(Component.literal("Edit")) { Editor.open() }.bounds(4, 4, 60, 20).build())
+			}
+			if (screen is PauseScreen && screen.showsPauseMenu() && Recorder.writing) {
+				val label = if (Recorder.recording) "Stop Recording" else "Start Recording"
+				Screens.getWidgets(screen).add(Button.builder(Component.literal(label)) {
+					Recorder.toggle()
+					Minecraft.getInstance().gui.setScreen(null)
+				}.bounds(4, 4, 100, 20).build())
 			}
 		}
 		//?} else {

@@ -239,9 +239,6 @@ internal class UiLoopPlayer<S : Any>(
 	}
 }
 
-// 1.8 has no block change acks. A local change stays pending until the server sends the same state or the window ends,
-// and any other server state that arrives first is held and applied when it expires.
-// ponytail: fixed window, so pings above it still flicker and a rejected change lingers for up to a second. Derive it from the recorded ping if that matters.
 internal class PendingBlocks<S : Any>(private val window: Int) {
 	private class Entry<S>(val predicted: S, val expires: Int, var server: S? = null)
 

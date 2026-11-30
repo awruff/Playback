@@ -5,6 +5,7 @@ import net.minecraft.client.entity.living.player.LocalClientPlayerEntity
 import net.minecraft.client.gui.GameGui
 import net.minecraft.client.gui.screens.Screen
 import net.minecraft.client.gui.screen.menu.multiplayer.DownloadingTerrainScreen
+import net.minecraft.client.gui.screen.menu.options.VideoOptionsScreen
 import net.minecraft.client.render.GameRenderer
 import net.minecraft.client.render.Window
 import net.minecraft.client.render.pipeline.RenderTarget
@@ -130,6 +131,10 @@ internal fun Minecraft.hasControlDown() = Screen.isControlDown()
 
 internal fun Minecraft.hasAltDown() = Screen.isAltDown()
 
+internal fun Minecraft.hasShiftDown() = Screen.isShiftDown()
+
+internal fun videoOptionsScreen(parent: Screen): Screen = VideoOptionsScreen(parent, Minecraft.getInstance().options)
+
 internal fun GameGui.screen(): Screen? = Minecraft.getInstance().screen
 
 internal fun GameGui.setScreen(screen: Screen?) = Minecraft.getInstance().openScreen(screen)
@@ -146,6 +151,12 @@ internal fun GameGui.toggle() {
 }
 
 internal val Minecraft.debugEntries get() = DebugEntries
+
+internal var Minecraft.profilerChart: Boolean
+	get() = options.debugProfilerEnabled
+	set(value) {
+		options.debugProfilerEnabled = value
+	}
 
 internal object DebugEntries {
 	var isOverlayVisible: Boolean

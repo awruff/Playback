@@ -1,11 +1,11 @@
 mod.id = "keyframe"
 mod.name = "Keyframe"
 mod.group = "org.polyfrost.keyframe"
-mod.version = "1.0.0-alpha.17"
+mod.version = "1.0.0-beta.2"
 
 deps.fabric_loader = "0.20.1"
 deps.fabric_kotlin = "1.14.2+kotlin.2.4.21"
-deps.oneconfig = "1.10.0-dev.1"
+deps.oneconfig = "1.9.5"
 
 ["1.8.9"]
 mod.mc_compat = "1.8.9"

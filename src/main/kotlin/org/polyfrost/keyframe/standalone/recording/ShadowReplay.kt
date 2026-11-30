@@ -7,6 +7,7 @@ import org.polyfrost.keyframe.standalone.editor.TICKS_PER_SECOND
 import org.polyfrost.oneconfig.api.notifications.v1.NotificationType
 import org.polyfrost.oneconfig.api.notifications.v1.Notifications
 import org.polyfrost.oneconfig.utils.v1.NetworkUtils
+import java.nio.file.Files
 
 internal fun mergeClip(pending: List<Clip>, clip: Clip): List<Clip> {
 	val (overlapping, rest) = pending.partition { it.start <= clip.end && clip.start <= it.end }
@@ -32,7 +33,10 @@ object ShadowReplay {
 		Minecraft.getInstance().execute {
 			Notifications.builder("Keyframe", "Saved a clip")
 				.type(NotificationType.SUCCESS)
-				.action("Open folder") { NetworkUtils.browseLink(Recorder.clipsDirectory.toUri().toString()) }
+				.action("Open folder") {
+					Files.createDirectories(Recorder.clipsDirectory)
+					NetworkUtils.browseLink(Recorder.clipsDirectory.toUri().toString())
+				}
 				.send()
 		}
 	}

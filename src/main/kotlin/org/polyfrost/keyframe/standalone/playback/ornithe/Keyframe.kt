@@ -80,7 +80,10 @@ object Keyframe : KeyframeCore() {
 
 	override fun playRate(session: KeyframeCore.Session) = session.clipSpeed
 
-	override fun started() = ArgentumCompat.forceUnbatchedFont(true)
+	override fun started() {
+		ArgentumCompat.forceUnbatchedFont(true)
+		Minecraft.getInstance().gui.chat.clear()
+	}
 
 	override fun stopped() = ArgentumCompat.forceUnbatchedFont(false)
 
