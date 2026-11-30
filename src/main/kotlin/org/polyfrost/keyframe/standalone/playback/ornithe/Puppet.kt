@@ -71,7 +71,11 @@ object Puppet : PuppetCore() {
 	}
 
 	fun ageWhileRolling() {
-		val player = Minecraft.getInstance().player?.takeIf { it.health > 0f } ?: return
+		val mc = Minecraft.getInstance()
+		mc.world?.entities?.forEach {
+			if (it is LivingEntity && it !== mc.player && !it.removed && it.health <= 0f && ++it.deathTicks >= 20) it.remove()
+		}
+		val player = mc.player?.takeIf { it.health > 0f } ?: return
 		for (effect in player.statusEffects) {
 			if (effect.duration > 0) (effect as Mixin_StatusEffectInstance_Puppet).`keyframe$setDuration`(effect.duration - 1)
 		}
