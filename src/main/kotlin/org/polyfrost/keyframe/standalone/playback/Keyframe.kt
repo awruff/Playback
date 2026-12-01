@@ -90,7 +90,12 @@ object Keyframe : KeyframeCore() {
 		playIds(setOf(GamePacketTypes.CLIENTBOUND_SYSTEM_CHAT, GamePacketTypes.CLIENTBOUND_PLAYER_CHAT, GamePacketTypes.CLIENTBOUND_DISGUISED_CHAT))
 	}
 
-	override val rollsInMenu = false
+	//? if >=1.21.10 {
+	override val hidesLoadingScreen = true
+
+	override val levelReady: Boolean
+		get() = Minecraft.getInstance().connection?.hasClientLoaded() == true
+	//?}
 
 	override fun openChannel(header: ReplayHeader): Pair<EmbeddedChannel, Connection> {
 		val channel = EmbeddedChannel(false, false)

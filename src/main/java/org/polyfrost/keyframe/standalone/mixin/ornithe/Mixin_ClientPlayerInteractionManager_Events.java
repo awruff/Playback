@@ -9,6 +9,7 @@ import net.minecraft.entity.Entity;
 import net.minecraft.entity.living.player.PlayerEntity;
 import net.minecraft.util.math.BlockPos;
 import net.minecraft.util.math.Direction;
+import net.minecraft.world.World;
 import org.polyfrost.keyframe.standalone.recording.Highlights;
 import org.polyfrost.keyframe.standalone.playback.LocalEvents;
 import org.spongepowered.asm.mixin.Mixin;
@@ -27,6 +28,15 @@ abstract class Mixin_ClientPlayerInteractionManager_Events {
 	@Inject(method = "finishMiningBlock", at = @At("HEAD"))
 	private void keyframe$onBreak(BlockPos pos, Direction face, CallbackInfoReturnable<Boolean> cir) {
 		Highlights.onBreak(pos);
+	}
+
+	@WrapOperation(
+		method = "finishMiningBlock",
+		at = @At(value = "INVOKE", target = "Lnet/minecraft/world/World;doEvent(ILnet/minecraft/util/math/BlockPos;I)V")
+	)
+	private void keyframe$recordBreakEvent(World world, int type, BlockPos pos, int data, Operation<Void> original) {
+		LocalEvents.levelEvent(type, pos, data);
+		original.call(world, type, pos, data);
 	}
 
 	@WrapOperation(

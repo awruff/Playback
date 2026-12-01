@@ -2,7 +2,9 @@ package org.polyfrost.keyframe.standalone.recording
 
 import org.polyfrost.keyframe.standalone.editor.TICKS_PER_SECOND
 import java.io.IOException
+import java.nio.ByteBuffer
 import java.nio.file.Path
+import java.time.LocalDate
 import java.time.LocalDateTime
 import java.time.format.DateTimeFormatter
 import java.time.format.DateTimeParseException
@@ -14,6 +16,22 @@ internal const val ACTIVITY_TICKS = 10
 
 internal val FILE_STAMP: DateTimeFormatter = DateTimeFormatter.ofPattern("yyyy-MM-dd_HH-mm-ss-SSS")
 private val LABEL = DateTimeFormatter.ofPattern("MMM d, HH:mm", Locale.ENGLISH)
+private val DAY = DateTimeFormatter.ofPattern("EEEE, MMM d", Locale.ENGLISH)
+private val DAY_WITH_YEAR = DateTimeFormatter.ofPattern("MMM d, yyyy", Locale.ENGLISH)
+
+internal fun recordedDay(path: Path): LocalDate? = try {
+	LocalDateTime.parse(path.nameWithoutExtension.removeSuffix(".clip"), FILE_STAMP).toLocalDate()
+} catch (_: DateTimeParseException) {
+	null
+}
+
+internal fun dayLabel(day: LocalDate?, today: LocalDate): String = when {
+	day == null -> "Older"
+	day == today -> "Today"
+	day == today.minusDays(1) -> "Yesterday"
+	day.year == today.year -> DAY.format(day)
+	else -> DAY_WITH_YEAR.format(day)
+}
 
 class RecordingInfo(
 	val path: Path,
@@ -27,6 +45,8 @@ class RecordingInfo(
 	val thumbnails: List<Thumbnail> = emptyList(),
 	val clip: Clip? = null,
 	val tracks: List<String> = emptyList(),
+	val windowSize: Pair<Int, Int>? = null,
+	val entries: List<Int> = emptyList(),
 ) {
 	val fileName: String get() = path.fileName.toString()
 	val isClipFile: Boolean get() = path.nameWithoutExtension.endsWith(".clip")
@@ -35,7 +55,7 @@ class RecordingInfo(
 		get() = if (clip == null) recordingLabel(path) else recordingLabel(path, clip, highlights.lastOrNull { it.tick in clip.start..clip.end }?.description ?: "Clip")
 
 	fun withClips(clips: List<Clip>, clip: Clip? = null) =
-		RecordingInfo(path, clips, firstTick, lastTick, activity, screens, highlights, playable, thumbnails, clip, tracks)
+		RecordingInfo(path, clips, firstTick, lastTick, activity, screens, highlights, playable, thumbnails, clip, tracks, windowSize, entries)
 
 	fun splitClips(): List<RecordingInfo> = if (!isClipFile || clips.isEmpty()) listOf(this) else clips.map { withClips(listOf(it), it) }
 }
@@ -62,14 +82,18 @@ internal fun scanRecording(path: Path, protocol: Int): RecordingInfo {
 	val thumbnails = mutableListOf<Thumbnail>()
 	val tracks = LinkedHashSet<String>()
 	val packets = ArrayList<Long>()
+	val entries = mutableListOf<Int>()
+	val entryTracker = EntryTracker()
 	var clipStart = -1
 	var screenStart = -1
+	var windowSize: Pair<Int, Int>? = null
 	var first = -1
 	var last = 0
 	reader.use {
 		while (true) {
 			val record = it.next() ?: break
 			last = record.tick
+			if (entryTracker.isEntry(record)) entries += record.tick
 			when (record.type) {
 				ReplayFile.SNAPSHOT -> if (first < 0) first = record.tick
 				ReplayFile.PLAY_FRAME -> {
@@ -89,6 +113,7 @@ internal fun scanRecording(path: Path, protocol: Int): RecordingInfo {
 				ReplayFile.HIGHLIGHT -> highlights += decodeHighlight(record.tick, record.payload)
 				ReplayFile.THUMBNAIL -> decodeThumbnail(record.payload)?.let { thumbnails += it }
 				ReplayFile.VOICE -> runCatching { voiceTrack(record.payload) }.getOrNull()?.let(tracks::add)
+				ReplayFile.WINDOW_SIZE -> if (record.payload.size >= 2 * Int.SIZE_BYTES) ByteBuffer.wrap(record.payload).let { windowSize = it.int to it.int }
 				ReplayFile.SCREEN_TRANSITION -> {
 					if (screenStart >= 0) screens += Clip(screenStart, record.tick)
 					screenStart = if (record.payload.isEmpty()) -1 else record.tick
@@ -110,6 +135,8 @@ internal fun scanRecording(path: Path, protocol: Int): RecordingInfo {
 		true,
 		thumbnails.sortedBy { it.tick },
 		tracks = tracks.toList(),
+		windowSize = windowSize,
+		entries = entries,
 	)
 }
 

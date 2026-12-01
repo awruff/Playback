@@ -15,6 +15,7 @@ import net.minecraft.network.Connection
 import org.polyfrost.keyframe.standalone.Channels
 import org.polyfrost.keyframe.standalone.Standalone
 import org.polyfrost.keyframe.standalone.compat.*
+import org.polyfrost.keyframe.standalone.editor.Editor
 import org.polyfrost.keyframe.standalone.editor.EditorScreen
 import org.polyfrost.keyframe.standalone.export.AudioCapture
 import org.polyfrost.keyframe.standalone.export.Export
@@ -22,6 +23,7 @@ import org.polyfrost.keyframe.standalone.export.ExportSettings
 import org.polyfrost.keyframe.standalone.export.MAX_PRE_ROLL_TICKS
 import org.polyfrost.keyframe.standalone.export.exportFrames
 import org.polyfrost.keyframe.standalone.recording.Clip
+import org.polyfrost.keyframe.standalone.recording.EntryTracker
 import org.polyfrost.keyframe.standalone.recording.Recorder
 import org.polyfrost.keyframe.standalone.recording.ReplayFile
 import org.polyfrost.keyframe.standalone.recording.ReplayHeader
@@ -34,6 +36,9 @@ import java.util.BitSet
 
 private const val ROLL_BUDGET_NANOS = 25_000_000L
 private const val SETTLE_TICKS = 5
+private val CARRIED_TYPES = setOf(ReplayFile.SNAPSHOT, ReplayFile.SCREEN_TRANSITION, ReplayFile.SCREEN_STATE, ReplayFile.CHANNEL, ReplayFile.CHAT_HISTORY)
+
+internal fun entryBefore(entries: List<Int>, tick: Int): Int = entries.lastOrNull { it <= tick } ?: 0
 
 abstract class KeyframeCore {
 	private val LOGGER = LoggerFactory.getLogger(Standalone.MOD_ID)
@@ -45,7 +50,10 @@ abstract class KeyframeCore {
 	protected abstract val noisyPlay: BitSet
 	protected abstract val chatPlay: BitSet
 
-	protected abstract val rollsInMenu: Boolean
+	protected open val hidesLoadingScreen = false
+
+	protected open val levelReady: Boolean
+		get() = true
 
 	protected abstract fun openChannel(header: ReplayHeader): Pair<EmbeddedChannel, Connection>
 
@@ -95,10 +103,10 @@ abstract class KeyframeCore {
 		get() = active && !replayingChat
 
 	val loaded: Boolean
-		get() = Minecraft.getInstance().let { it.level != null && it.gui.screen() !is LevelLoadingScreen }
+		get() = Minecraft.getInstance().let { it.level != null && it.gui.screen() !is LevelLoadingScreen } && levelReady
 
 	val inMenu: Boolean
-		get() = session?.crossedBreak == true && Minecraft.getInstance().level == null
+		get() = session?.worldChanged == true && Minecraft.getInstance().level == null
 
 	val settled: Boolean
 		get() = session?.let { (loaded || inMenu) && it.tick >= it.rollTo } == true
@@ -130,7 +138,7 @@ abstract class KeyframeCore {
 			session?.clipSpeed = value
 		}
 
-	fun start(file: Path, export: ExportSettings? = null, range: Clip? = null, preview: Boolean = false) {
+	fun start(file: Path, export: ExportSettings? = null, range: Clip? = null, preview: Boolean = false, entries: List<Int> = emptyList()) {
 		val mc = Minecraft.getInstance()
 		check(session == null && mc.level == null) { "Keyframe starts only from outside a world" }
 		Recorder.finish()
@@ -139,29 +147,43 @@ abstract class KeyframeCore {
 		if (export?.audio == true) AudioCapture.arm()
 		val reader = ReplayReader(file, protocol)
 		val (channel, connection) = openChannel(reader.header)
-		Puppet.begin(ReplayReader(file, protocol))
-		ScreenReplay.begin(ReplayReader(file, protocol))
-		Voice.begin(ReplayReader(file, protocol), export != null)
-		session = Session(file, reader, channel, connection, clip, export, preview)
+		val session = Session(file, reader, channel, connection, clip, export, preview, entries)
+		session.origin = entryBefore(entries, session.rollTo)
+		this.session = session
+		Puppet.begin(sideReader(session))
+		ScreenReplay.begin(sideReader(session))
+		Voice.begin(sideReader(session), export != null)
+		skipToOrigin(session)
 		started()
 	}
 
-	fun seek(tick: Int) {
+	/** Moves a running preview to [tick] in place, or returns false when it has to start over from another entry point. */
+	fun moveTo(tick: Int): Boolean {
+		val session = session ?: return false
+		val entry = entryBefore(session.entries, tick)
+		if (tick >= session.tick) {
+			if (entry > session.tick) return false
+			seek(tick)
+			return true
+		}
+		return entry == session.origin && rewind(tick)
+	}
+
+	private fun seek(tick: Int) {
 		val session = session ?: return
 		if (tick <= session.tick) return
 		session.rollTo = tick
 		session.settle = SETTLE_TICKS
 	}
 
-	fun rewind(tick: Int): Boolean {
+	private fun rewind(tick: Int): Boolean {
 		val session = session ?: return false
 		val mc = Minecraft.getInstance()
 		val level = mc.level ?: return false
 		val player = mc.player ?: return false
 		if (!session.preview || !loaded || session.worldChanged) return false
-		val protocol = session.reader.header.protocol
 		val readers = try {
-			List(4) { ReplayReader(session.file, protocol) }
+			listOf(ReplayReader(session.file, session.reader.header.protocol)) + List(3) { sideReader(session) }
 		} catch (e: IOException) {
 			LOGGER.warn("Could not reopen {}", session.file, e)
 			return false
@@ -181,14 +203,41 @@ abstract class KeyframeCore {
 		session.settle = SETTLE_TICKS
 		session.rewound = true
 		clearWorld(level, player)
+		skipToOrigin(session)
 		return true
 	}
 
+	private fun sideReader(session: Session) = ReplayReader(session.file, session.reader.header.protocol).apply { skipBefore(session.origin) }
+
+	// Everything before the origin belongs to an earlier world. Only records that carry state across a world change
+	// get applied, and packet payloads are never copied out of the chunk.
+	private fun skipToOrigin(session: Session) {
+		if (session.origin <= 0) return
+		val entries = EntryTracker()
+		while (true) {
+			val record = session.reader.next { type, tick -> tick >= session.origin || type in CARRIED_TYPES } ?: break
+			if (entries.isEntry(record) && record.tick >= session.origin) {
+				session.pending = record
+				session.tick = record.tick - 1
+				return
+			}
+			when (record.type) {
+				ReplayFile.SNAPSHOT -> Puppet.onSnapshot(record)
+				ReplayFile.SCREEN_TRANSITION -> ScreenReplay.onTransition(record)
+				ReplayFile.SCREEN_STATE -> ScreenReplay.onState(record)
+				ReplayFile.CHANNEL -> Channels.onRecord(record)
+				ReplayFile.CHAT_HISTORY -> onChatHistory(record.payload)
+			}
+		}
+	}
+
 	fun allowsScreen(screen: Screen?): Boolean {
-		if (!previewing) return true
-		val current = Minecraft.getInstance().gui.screen()
-		if (current !is EditorScreen || screen is EditorScreen || screen is LevelLoadingScreen) return true
+		if (!previewing || Editor.away || screen is EditorScreen) return true
+		if (screen is LevelLoadingScreen) return !hidesLoadingScreen
 		ScreenReplay.adopt(screen)
+		// The level loading screen may have replaced the editor. Whatever closes it has to put the editor back,
+		// otherwise the replayed world and its menus fill the window until the next tick.
+		if (Minecraft.getInstance().gui.screen() !is EditorScreen) Minecraft.getInstance().gui.setScreen(EditorScreen())
 		return false
 	}
 
@@ -224,9 +273,8 @@ abstract class KeyframeCore {
 		ScreenReplay.flush()
 
 		if (session.tick < session.rollTo) {
-			if (!canRoll()) return advance(session)
 			val deadline = System.nanoTime() + ROLL_BUDGET_NANOS
-			while (canRoll() && session.tick < session.rollTo && System.nanoTime() < deadline) advance(session)
+			do advance(session) while (session.tick < session.rollTo && System.nanoTime() < deadline)
 			return
 		}
 
@@ -256,8 +304,6 @@ abstract class KeyframeCore {
 		}
 		advance(session)
 	}
-
-	private fun canRoll() = loaded || (rollsInMenu && inMenu)
 
 	private fun holdForExport(session: Session): Boolean {
 		if (!session.handedOff) {
@@ -303,7 +349,6 @@ abstract class KeyframeCore {
 
 	private fun crossBreak(session: Session) {
 		LocalEvents.clearLoops()
-		session.crossedBreak = true
 		session.worldChanged = true
 		session.rewound = false
 		Puppet.clearSnapshot()
@@ -320,7 +365,10 @@ abstract class KeyframeCore {
 	}
 
 	private fun skipsPlay(session: Session, id: Int): Boolean {
-		if (worldChangePlay[id]) session.worldChanged = true
+		if (worldChangePlay[id]) {
+			session.worldChanged = true
+			session.rewound = false
+		}
 		return blockedPlay[id] ||
 			(session.rewound && loginPlay[id]) ||
 			(session.preview && session.tick < session.rollTo && noisyPlay[id])
@@ -349,7 +397,9 @@ abstract class KeyframeCore {
 		val clip: Clip,
 		val export: ExportSettings?,
 		val preview: Boolean,
+		val entries: List<Int>,
 	) {
+		var origin = 0
 		var rollTo = if (preview) clip.start else clip.start - minOf(clip.start, MAX_PRE_ROLL_TICKS)
 		var playing = false
 		var speed = 1
@@ -363,6 +413,5 @@ abstract class KeyframeCore {
 		var exporting = false
 		var rewound = false
 		var worldChanged = false
-		var crossedBreak = false
 	}
 }

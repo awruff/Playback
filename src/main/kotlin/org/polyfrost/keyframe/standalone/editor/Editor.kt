@@ -16,6 +16,7 @@ import org.polyfrost.keyframe.standalone.StandaloneConfig
 import org.polyfrost.keyframe.standalone.compat.*
 import org.polyfrost.keyframe.standalone.export.Ffmpeg
 import org.polyfrost.keyframe.standalone.export.PreviewTexture
+import org.polyfrost.keyframe.standalone.export.SizeTarget
 import org.polyfrost.keyframe.standalone.export.ffmpegInstallRoot
 import org.polyfrost.keyframe.standalone.export.formatProblem
 import org.polyfrost.keyframe.standalone.playback.Keyframe
@@ -30,6 +31,7 @@ import org.polyfrost.keyframe.standalone.recording.decodeClip
 import org.polyfrost.keyframe.standalone.recording.scanRecording
 import org.polyfrost.oneconfig.api.hud.v1.HudManager
 import org.polyfrost.oneconfig.api.notifications.v1.Notifications
+import org.polyfrost.oneconfig.utils.v1.NetworkUtils
 import org.slf4j.LoggerFactory
 import java.io.IOException
 import java.nio.file.Files
@@ -47,7 +49,14 @@ private const val TITLE_TICKS = 3 * TICKS_PER_SECOND
 
 data class ContextMenu(val x: Float, val y: Float, val clip: Int?, val title: Int?, val time: Int)
 
-private data class EditorPrefs(val names: Map<String, String> = emptyMap())
+private data class EditorPrefs(val names: Map<String, String> = emptyMap(), val starred: List<String>? = null)
+
+enum class LibraryTab(val title: String) {
+	ALL("All"),
+	RECORDINGS("Recordings"),
+	CLIPS("Clips"),
+	STARRED("Favorites"),
+}
 
 object Editor {
 	private val LOGGER = LoggerFactory.getLogger(Standalone.MOD_ID)
@@ -56,7 +65,8 @@ object Editor {
 	private val history = History()
 	private val scans = HashMap<Path, RecordingInfo>()
 	private var opened = false
-	private var away = false
+	var away = false
+		private set
 	private var previewFile: Path? = null
 	private var pendingFile: Path? = null
 	private var pendingTick = 0
@@ -100,7 +110,11 @@ object Editor {
 	var moreSettings by mutableStateOf(false)
 	var exportPage by mutableStateOf(false)
 	var blade by mutableStateOf(false)
-	var deleting by mutableStateOf<RecordingInfo?>(null)
+	var deleting by mutableStateOf<List<RecordingInfo>?>(null)
+	var libraryTab by mutableStateOf(LibraryTab.ALL)
+	var starred by mutableStateOf(emptySet<String>())
+		private set
+	var picked by mutableStateOf(emptySet<String>())
 	var speed by mutableIntStateOf(1)
 		private set
 	var reversing by mutableStateOf(false)
@@ -160,9 +174,12 @@ object Editor {
 			Notifications.error("Keyframe", "The output folder isn't a valid path: ${e.reason}")
 			return
 		}
+		EditorExport.start(project, settings)?.let { problem ->
+			Notifications.error("Keyframe", problem)
+			return
+		}
 		leave()
 		if (Keyframe.active) Keyframe.stop()
-		EditorExport.start(project, settings)
 	}
 
 	private fun leave() {
@@ -182,7 +199,7 @@ object Editor {
 	fun tick() {
 		if (!opened) return
 		if (away) return comeBack()
-		exportProblem = formatProblem(StandaloneConfig.encoder, StandaloneConfig.container, StandaloneConfig.colorFormat)
+		exportProblem = formatProblem(StandaloneConfig.encoder, StandaloneConfig.container, StandaloneConfig.colorFormat, StandaloneConfig.sizeTarget != SizeTarget.BEST)
 		update()
 		waiting = pendingFile != null || (Keyframe.previewing && !Keyframe.settled && !scrubbing)
 		live = Keyframe.previewing
@@ -227,7 +244,7 @@ object Editor {
 		val (index, file, tick) = target() ?: return
 		if (file != previewFile) return
 		playingIndex = index
-		if (tick > Keyframe.tick) Keyframe.seek(tick) else if (tick < Keyframe.tick) Keyframe.rewind(tick)
+		Keyframe.moveTo(tick)
 	}
 
 	private fun follow() {
@@ -249,7 +266,7 @@ object Editor {
 		val info = scans[file] ?: scanRecording(file, protocol())
 		pendingFile = null
 		try {
-			Keyframe.start(file, range = Clip(pendingTick, info.lastTick), preview = true)
+			Keyframe.start(file, range = Clip(pendingTick, info.lastTick), preview = true, entries = info.entries)
 			previewFile = file
 		} catch (e: Exception) {
 			LOGGER.error("Could not load {}", file, e)
@@ -324,16 +341,10 @@ object Editor {
 		movePlayhead(time)
 		val (index, file, tick) = target() ?: return release()
 		playingIndex = index
-		val loaded = Keyframe.previewing && previewFile == file
-		when {
-			loaded && tick >= Keyframe.tick -> Keyframe.seek(tick)
-			loaded && Keyframe.rewind(tick) -> Unit
-			else -> {
-				pendingFile = file
-				pendingTick = tick
-				if (Keyframe.active) Keyframe.stop(EditorScreen())
-			}
-		}
+		if (Keyframe.previewing && previewFile == file && Keyframe.moveTo(tick)) return
+		pendingFile = file
+		pendingTick = tick
+		if (Keyframe.active) Keyframe.stop(EditorScreen())
 	}
 
 	private fun release() {
@@ -343,10 +354,37 @@ object Editor {
 		if (Keyframe.active) Keyframe.stop(EditorScreen())
 	}
 
-	fun add(info: RecordingInfo) {
-		val spans = info.clips.ifEmpty { listOf(Clip(info.firstTick, info.lastTick)) }
-		commitClips(clips + spans.map { TimelineClip(info.fileName, it.start, it.end) })
+	fun add(info: RecordingInfo) = add(listOf(info))
+
+	fun add(infos: List<RecordingInfo>) {
+		val added = infos.flatMap { info ->
+			info.clips.ifEmpty { listOf(Clip(info.firstTick, info.lastTick)) }.map { TimelineClip(info.fileName, it.start, it.end) }
+		}
+		commitClips(clips + added)
 		selected = clips.lastIndex
+	}
+
+	fun shown(tab: LibraryTab): List<RecordingInfo> = when (tab) {
+		LibraryTab.ALL -> library
+		LibraryTab.RECORDINGS -> library.filter { !it.isClipFile }
+		LibraryTab.CLIPS -> library.filter { it.isClipFile }
+		LibraryTab.STARRED -> library.filter { it.key in starred }
+	}
+
+	fun toggleStar(info: RecordingInfo) {
+		starred = if (info.key in starred) starred - info.key else starred + info.key
+		savePrefs()
+	}
+
+	fun togglePick(info: RecordingInfo) {
+		picked = if (info.key in picked) picked - info.key else picked + info.key
+	}
+
+	val pickedInfos: List<RecordingInfo> get() = library.filter { it.key in picked }
+
+	fun addPicked() {
+		add(pickedInfos)
+		picked = emptySet()
 	}
 
 	fun cutAt(time: Int) = commitClips(split(clips, time))
@@ -506,6 +544,28 @@ object Editor {
 
 	fun label(info: RecordingInfo): String = names[info.key] ?: info.label
 
+	fun reveal(file: Path) {
+		val os = System.getProperty("os.name").lowercase()
+		val command = when {
+			"win" in os -> listOf("explorer.exe", "/select,", file.toString())
+			"mac" in os -> listOf("open", "-R", file.toString())
+			else -> listOf(
+				"dbus-send", "--session", "--print-reply", "--dest=org.freedesktop.FileManager1", "/org/freedesktop/FileManager1",
+				"org.freedesktop.FileManager1.ShowItems", "array:string:${file.toUri()}", "string:",
+			)
+		}
+		thread(name = "Keyframe Reveal", isDaemon = true) {
+			val shown = try {
+				val process = ProcessBuilder(command).redirectErrorStream(true).redirectOutput(ProcessBuilder.Redirect.DISCARD).start()
+				// explorer.exe exits with 1 even when it worked
+				process.waitFor() == 0 || "win" in os
+			} catch (_: IOException) {
+				false
+			}
+			if (!shown) NetworkUtils.browseLink(file.parent.toUri().toString())
+		}
+	}
+
 	fun rename(info: RecordingInfo, name: String) {
 		val trimmed = name.trim()
 		if (trimmed.isEmpty() || trimmed == info.label) names.remove(info.key) else names[info.key] = trimmed
@@ -517,11 +577,21 @@ object Editor {
 		return scans[info.path]?.clips.orEmpty().any { it != clip }
 	}
 
-	fun clipsUsing(info: RecordingInfo): Int = if (keepsFile(info)) 0 else clips.count { it.file == info.fileName }
+	fun clipsUsing(infos: List<RecordingInfo>): Int {
+		val files = infos.filter { !keepsFile(it) }.mapTo(HashSet()) { it.fileName }
+		return clips.count { it.file in files }
+	}
 
 	fun confirmDelete() {
-		val info = deleting ?: return
+		val doomed = deleting ?: return
 		deleting = null
+		picked = emptySet()
+		doomed.forEach(::delete)
+		savePrefs()
+		seek(playhead)
+	}
+
+	private fun delete(info: RecordingInfo) {
 		if (pendingFile == info.path) pendingFile = null
 		if (previewFile == info.path) {
 			previewFile = null
@@ -532,21 +602,19 @@ object Editor {
 			if (keepFile) removeClip(info.path, info.clip!!) else Files.deleteIfExists(info.path)
 		} catch (e: IOException) {
 			LOGGER.warn("Could not delete {}", info.path, e)
-			Notifications.error("Keyframe", "Could not delete this recording: ${e.message}")
-			seek(playhead)
+			Notifications.error("Keyframe", "Could not delete ${label(info)}: ${e.message}")
 			return
 		}
 		library = library - info
 		names.remove(info.key)
-		savePrefs()
-		if (keepFile) return seek(playhead)
+		starred -= info.key
+		if (keepFile) return
 		scans.remove(info.path)
 		history.forget(info.fileName)
 		if (clipboard?.file == info.fileName) clipboard = null
 		selected = null
 		project = project.copy(clips = clips.filter { it.file != info.fileName })
 		afterEdit()
-		seek(playhead)
 	}
 
 	private fun removeClip(path: Path, clip: Clip) {
@@ -557,7 +625,7 @@ object Editor {
 		scans[path] = file.withClips(file.clips.filter { it != clip })
 	}
 
-	private fun savePrefs() = save(prefsFile, EditorPrefs(names.toMap()))
+	private fun savePrefs() = save(prefsFile, EditorPrefs(names.toMap(), starred.toList()))
 
 	fun setFrame(width: Int, height: Int) {
 		exportWidth = width
@@ -595,6 +663,7 @@ object Editor {
 			val prefs = GSON.fromJson(Files.readString(prefsFile), EditorPrefs::class.java) ?: return
 			names.clear()
 			names.putAll(prefs.names)
+			starred = prefs.starred.orEmpty().toSet()
 		} catch (e: Exception) {
 			LOGGER.warn("Could not read the editor settings", e)
 		}

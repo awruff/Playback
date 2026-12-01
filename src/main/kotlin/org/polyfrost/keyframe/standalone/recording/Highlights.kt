@@ -111,9 +111,9 @@ internal fun record(kind: HighlightKind, now: Int) {
 		HighlightKind.BED -> StandaloneConfig.clipBeds
 		HighlightKind.KILL, HighlightKind.FINAL_KILL -> StandaloneConfig.clipKills
 	}
-	if (!StandaloneConfig.shadowReplay || !wanted) return
+	if (!ShadowReplay.keepsClips || !wanted) return
 	val clip = highlightClip(now, StandaloneConfig.afterHighlight, StandaloneConfig.clipLength)
-	if (Recorder.requestClip(clip.start, clip.end)) {
+	if (Recorder.requestClip(maxOf(clip.start, ShadowReplay.resumedAt), clip.end)) {
 		Minecraft.getInstance().player?.sendOverlayMessage("Clipping ${kind.label.lowercase()}")
 	}
 }

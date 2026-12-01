@@ -93,6 +93,9 @@ import org.polyfrost.keyframe.standalone.compat.*
 import org.polyfrost.keyframe.standalone.export.PreviewFrame
 import org.polyfrost.keyframe.standalone.export.PreviewTexture
 import org.polyfrost.keyframe.standalone.recording.RecordingInfo
+import org.polyfrost.keyframe.standalone.recording.dayLabel
+import org.polyfrost.keyframe.standalone.recording.recordedDay
+import java.time.LocalDate
 //? if >=1.21.1 {
 import net.minecraft.client.gui.GuiGraphicsExtractor
 //?} else {
@@ -142,8 +145,8 @@ private val SHAPES = listOf(
 	Shape("Classic", 4, 3),
 )
 private val SIZES = mapOf(1080 to "1080p", 1440 to "1440p", 2160 to "4K")
-private val SETTINGS = listOf("audio", "hud")
-private val MORE_SETTINGS = listOf("container", "autoEncoder", "encoder", "quality", "colorFormat", "keyframeInterval", "preview", "outputFolder", "extraArgs", "ffmpegPath")
+private val SETTINGS = listOf("sizeTarget", "motionBlur", "audio", "hud")
+private val MORE_SETTINGS = listOf("blurSamples", "shutterAngle", "container", "autoEncoder", "encoder", "quality", "colorFormat", "keyframeInterval", "preview", "outputFolder", "extraArgs", "ffmpegPath")
 private const val MAX_NAME_LENGTH = 64
 
 internal val PANEL_PADDING = 12.dp
@@ -175,8 +178,12 @@ class EditorScreen : ComposeScreen(RenderMode.ON_DEMAND) {
 		}
 	}
 
-	//? if >=1.21.11
+	//? if >=1.21.11 {
 	override fun blurAlpha(): Float = 1f
+
+	// PreviewTexture.capture() hooks processBlurEffect, which GuiRenderer only calls when a blur stratum exists
+	override fun extractBlurredBackground(ctx: GuiGraphicsExtractor) = ctx.blurBeforeThisStratum()
+	//?}
 
 	//? if >=1.21.1 {
 	override fun extractBackground(ctx: GuiGraphicsExtractor, mouseX: Int, mouseY: Int, tickDelta: Float) {
@@ -210,6 +217,10 @@ class EditorScreen : ComposeScreen(RenderMode.ON_DEMAND) {
 			return true
 		}
 		if (TextInputFocus.isTyping) return false
+		if (key == InputConstants.KEY_ESCAPE && Editor.picked.isNotEmpty()) {
+			Editor.picked = emptySet()
+			return true
+		}
 		if (Editor.menu != null) {
 			Editor.menu = null
 			if (key == InputConstants.KEY_ESCAPE) return true
@@ -316,7 +327,7 @@ internal fun PanelIcon(
 	onClick: () -> Unit,
 ) {
 	val text = OneConfigTheme.current.textColor
-	Tooltip({ Label(tip) }, Modifier, if (above) Alignment.TopCenter else Alignment.BottomCenter) {
+	Tooltip({ Label(tip, lines = 2) }, Modifier, if (above) Alignment.TopCenter else Alignment.BottomCenter) {
 		IconButton(icon, tip, onClick, Modifier.size(ICON_BUTTON_SIZE), enabled = enabled, restTint = text.copy(alpha = 0.7f))
 	}
 }
@@ -383,28 +394,55 @@ internal fun ActionButton(
 
 @Composable
 internal fun ColumnScope.RecordingList() {
-	val library = Editor.library
+	TabRow(
+		LibraryTab.entries.map { TabItem(it, it.title) },
+		Editor.libraryTab,
+		{ Editor.libraryTab = it },
+		Modifier.padding(bottom = PANEL_GAP),
+		style = TabStyle.Segmented,
+	)
+	val shown = Editor.shown(Editor.libraryTab)
+	val today = LocalDate.now()
 	when {
-		library.isNotEmpty() -> LazyColumn(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(4.dp)) {
-			val (clips, recordings) = library.partition { it.isClipFile }
-			items(recordings, key = { it.key }) {
-				RecordingRow(it, Modifier.animateItem(placementSpec = panelMotion(IntOffset.VisibilityThreshold)))
-			}
-			if (clips.isNotEmpty()) {
-				item(key = "clips") {
-					Label("Clips", Modifier.animateItem(placementSpec = panelMotion(IntOffset.VisibilityThreshold)).padding(top = PANEL_GAP, bottom = 4.dp), size = 15.sp, weight = FontWeight.SemiBold)
+		shown.isNotEmpty() -> LazyColumn(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+			shown.groupBy { dayLabel(recordedDay(it.path), today) }.forEach { (day, infos) ->
+				item(key = "day:$day") {
+					Label(day, Modifier.animateItem(placementSpec = panelMotion(IntOffset.VisibilityThreshold)).padding(top = 4.dp, bottom = 2.dp), muted(), 12.sp, FontWeight.Medium)
 				}
-			}
-			items(clips, key = { it.key }) {
-				RecordingRow(it, Modifier.animateItem(placementSpec = panelMotion(IntOffset.VisibilityThreshold)))
+				items(infos, key = { it.key }) {
+					RecordingRow(it, Modifier.animateItem(placementSpec = panelMotion(IntOffset.VisibilityThreshold)))
+				}
 			}
 		}
 		Editor.scanning -> Label("Reading your recordings", color = muted())
+		Editor.library.isNotEmpty() -> Label(emptyTab(Editor.libraryTab), color = muted(), lines = 4)
 		else -> Label(
 			"No recordings yet. Join a world and run /keyframe-record to start one.",
 			color = muted(),
 			lines = 4,
 		)
+	}
+	AnimatedVisibility(Editor.picked.isNotEmpty()) { PickedBar() }
+}
+
+private fun emptyTab(tab: LibraryTab): String = when (tab) {
+	LibraryTab.STARRED -> "No favorites yet. Favorite a recording or clip to keep it here."
+	LibraryTab.CLIPS -> "No clips yet. Save one with the Shadow Replay key."
+	else -> "No recordings yet."
+}
+
+@Composable
+private fun PickedBar() {
+	val picked = Editor.pickedInfos
+	Column(Modifier.fillMaxWidth().padding(top = PANEL_GAP), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+		Row(verticalAlignment = Alignment.CenterVertically) {
+			Label("${picked.size} selected", Modifier.weight(1f), weight = FontWeight.Medium)
+			PanelIcon("close", "Clear the selection (Esc)") { Editor.picked = emptySet() }
+		}
+		Row(horizontalArrangement = Arrangement.spacedBy(PANEL_GAP)) {
+			ActionButton("Add", "plus", Modifier.weight(1f), picked.isNotEmpty(), primary = true) { Editor.addPicked() }
+			ActionButton("Delete", "trash", Modifier.weight(1f), picked.isNotEmpty()) { Editor.deleting = picked }
+		}
 	}
 }
 
@@ -413,7 +451,15 @@ private fun RecordingRow(info: RecordingInfo, modifier: Modifier) {
 	val theme = OneConfigTheme.current
 	val source = rememberInteractionSource()
 	val hovered by source.collectIsHoveredAsState()
-	val background by animateColorAsState(if (hovered) theme.chipBackground else Color.Transparent)
+	val picked = info.key in Editor.picked
+	val starred = info.key in Editor.starred
+	val background by animateColorAsState(
+		when {
+			picked -> OneConfigTheme.accent.copy(alpha = 0.25f)
+			hovered -> theme.chipBackground
+			else -> Color.Transparent
+		},
+	)
 	val shape = theme.backgroundShape.concentric(PANEL_PADDING)
 	var renaming by remember { mutableStateOf(false) }
 	Row(
@@ -421,7 +467,15 @@ private fun RecordingRow(info: RecordingInfo, modifier: Modifier) {
 			.clip(shape)
 			.background(background)
 			.hoverable(source)
-			.pointerInput(info) { detectTapGestures(onDoubleTap = { if (!renaming) Editor.add(info) }) }
+			.pointerInput(info) {
+				detectTapGestures(
+					onTap = {
+						val mc = Minecraft.getInstance()
+						if (!renaming && (mc.hasControlDown() || mc.hasShiftDown() || Editor.picked.isNotEmpty())) Editor.togglePick(info)
+					},
+					onDoubleTap = { if (!renaming && Editor.picked.isEmpty()) Editor.add(info) },
+				)
+			}
 			.padding(horizontal = 10.dp, vertical = 8.dp),
 		verticalAlignment = Alignment.CenterVertically,
 	) {
@@ -439,23 +493,30 @@ private fun RecordingRow(info: RecordingInfo, modifier: Modifier) {
 				}
 			}
 		}
+		AnimatedVisibility((hovered || starred) && !renaming) {
+			PanelIcon(if (starred) "star-filled" else "star", if (starred) "Remove from favorites" else "Add to favorites") { Editor.toggleStar(info) }
+		}
 		AnimatedVisibility(hovered && !renaming) {
 			PanelIcon("text-input", "Rename") { renaming = true }
 		}
 		AnimatedVisibility(hovered && !renaming) {
+			PanelIcon("folder", "Show ${info.fileName} in folder") { Editor.reveal(info.path) }
+		}
+		AnimatedVisibility(hovered && !renaming) {
 			PanelIcon("trash", "Delete (Shift to skip confirmation)") {
-				Editor.deleting = info
+				Editor.deleting = listOf(info)
 				if (Minecraft.getInstance().hasShiftDown()) Editor.confirmDelete()
 			}
 		}
 		AnimatedVisibility(!renaming) {
-			PanelIcon("plus", "Add to the timeline") { Editor.add(info) }
+			PanelIcon("plus", "Add to the timeline. Ctrl+click picks several") { Editor.add(info) }
 		}
 	}
 }
 
 @Composable
-private fun DeleteDialog(info: RecordingInfo) {
+private fun DeleteDialog(infos: List<RecordingInfo>) {
+	val single = infos.singleOrNull()
 	Box(
 		Modifier.fillMaxSize()
 			.background(Color.Black.copy(alpha = 0.5f))
@@ -463,14 +524,18 @@ private fun DeleteDialog(info: RecordingInfo) {
 		contentAlignment = Alignment.Center,
 	) {
 		Panel(Modifier.width(DIALOG_WIDTH).pointerInput(Unit) { detectTapGestures {} }) {
-			Label("Delete \"${Editor.label(info)}\"?", size = 15.sp, weight = FontWeight.SemiBold)
+			Label(if (single != null) "Delete \"${Editor.label(single)}\"?" else "Delete ${infos.size} items?", size = 15.sp, weight = FontWeight.SemiBold)
 			Label(
-				if (info.clip == null) "This removes the recording from your computer. It can't be undone." else "This removes the clip from your computer. It can't be undone.",
+				when {
+					single == null -> "This removes them from your computer. It can't be undone."
+					single.clip == null -> "This removes the recording from your computer. It can't be undone."
+					else -> "This removes the clip from your computer. It can't be undone."
+				},
 				Modifier.padding(top = PANEL_GAP),
 				muted(),
 				lines = 2,
 			)
-			val used = Editor.clipsUsing(info)
+			val used = Editor.clipsUsing(infos)
 			if (used > 0) {
 				Label(
 					if (used == 1) "1 clip on your timeline uses it and will be removed." else "$used clips on your timeline use it and will be removed.",
@@ -557,6 +622,7 @@ internal fun ColumnScope.VideoSettings(background: Color) {
 	val width = Editor.exportWidth
 	val height = Editor.exportHeight
 	val shortEdge = minOf(width, height)
+	val original = Editor.clips.firstNotNullOfOrNull { Editor.info(it)?.windowSize }
 	val problem = Editor.exportProblem
 	val scroll = rememberScrollState()
 	LaunchedEffect(problem) { if (problem != null) Editor.moreSettings = true }
@@ -566,7 +632,8 @@ internal fun ColumnScope.VideoSettings(background: Color) {
 	) {
 		PanelSection("Aspect ratio") {
 			TabRow(
-				SHAPES.map { TabItem(frameSize(it.wide, it.tall, shortEdge), "${it.wide}:${it.tall}", tooltip = it.name) },
+				SHAPES.map { TabItem(frameSize(it.wide, it.tall, shortEdge), "${it.wide}:${it.tall}", tooltip = it.name) } +
+					listOfNotNull(original?.let { (w, h) -> TabItem(frameSize(w, h, shortEdge), "Original", tooltip = "${w}×$h, as recorded") }),
 				width to height,
 				{ (w, h) -> Editor.setFrame(w, h) },
 				style = TabStyle.Chips,
@@ -732,7 +799,7 @@ private fun BarGroup(gap: Dp = 4.dp, content: @Composable () -> Unit) {
 @Composable
 internal fun Transport() {
 	BarGroup(PANEL_GAP) {
-		Tooltip({ Label("Play or pause (Space). J, K and L shuttle") }, Modifier, Alignment.TopCenter) {
+		Tooltip({ Label("Play or pause (Space). J, K and L shuttle", lines = 2) }, Modifier, Alignment.TopCenter) {
 			ActionButton(if (Editor.playing) "Pause" else "Play", if (Editor.playing) PAUSE_ICON else PLAY_ICON, Modifier.width(84.dp), Editor.clips.isNotEmpty()) {
 				Editor.togglePlaying()
 			}
@@ -747,13 +814,13 @@ internal fun Transport() {
 @Composable
 internal fun EditTools() {
 	BarGroup {
-		Tooltip({ Label("Split (S or Ctrl+K). C is the blade tool, V goes back") }, Modifier, Alignment.TopCenter) {
+		Tooltip({ Label("Split (S or Ctrl+K). C is the blade tool, V goes back", lines = 2) }, Modifier, Alignment.TopCenter) {
 			ActionButton("Split", "scissors", enabled = Editor.clips.isNotEmpty(), primary = Editor.blade) { Editor.cutAt(Editor.playhead) }
 		}
-		Tooltip({ Label("Delete (Del). Ctrl+Del removes every clip") }, Modifier, Alignment.TopCenter) {
+		Tooltip({ Label("Delete (Del). Ctrl+Del removes every clip", lines = 2) }, Modifier, Alignment.TopCenter) {
 			ActionButton("Delete", "trash", enabled = inspecting) { Editor.deleteSelected() }
 		}
-		Tooltip({ Label("Add a title at the playhead (T)") }, Modifier, Alignment.TopCenter) {
+		Tooltip({ Label("Add a title at the playhead (T)", lines = 2) }, Modifier, Alignment.TopCenter) {
 			ActionButton("Title", "text", enabled = Editor.clips.isNotEmpty()) { Editor.addTitle() }
 		}
 	}
@@ -762,7 +829,7 @@ internal fun EditTools() {
 @Composable
 internal fun ViewTools() {
 	AnimatedVisibility(Editor.hasMenuTime, enter = fadeIn(tween(FADE_MILLIS)), exit = fadeOut(tween(FADE_MILLIS))) {
-		Tooltip({ Label("Remove every moment a menu was open (shown in blue)") }, Modifier, Alignment.TopCenter) {
+		Tooltip({ Label("Remove every moment a menu was open (shown in blue)", lines = 2) }, Modifier, Alignment.TopCenter) {
 			ActionButton("Cut out menus", "eye-off") { Editor.removeMenus() }
 		}
 	}

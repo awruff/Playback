@@ -51,6 +51,7 @@ private const val DEBUG_OVERLAY = 1
 private const val TAB_LIST = 2
 private const val HIDE_GUI = 4
 private const val PROFILER_CHART = 8
+private const val UNRECORDED_SCREEN_GRACE_TICKS = 2
 
 class CursorSample(override val time: Double, val x: Float, val y: Float, val guiScale: Int) : Timed {
 	val mouseX: Int get() = floor(x).toInt()
@@ -177,6 +178,8 @@ abstract class ScreenReplayCore {
 	private var reader: ReplayReader? = null
 	private var track: SampleTrack<CursorSample>? = null
 	private var pending: String? = null
+	private var recorded: String? = null
+	private var mismatchSince = -1
 	var previewed: Screen? = null
 		protected set
 	private var state: ScreenState? = null
@@ -208,6 +211,8 @@ abstract class ScreenReplayCore {
 		reader = null
 		track = null
 		pending = null
+		recorded = null
+		mismatchSince = -1
 		state = null
 		tabList = false
 		showOverlays(ownDebugOverlay, ownHideGui, ownProfilerChart)
@@ -215,6 +220,8 @@ abstract class ScreenReplayCore {
 
 	fun onTransition(record: ReplayRecord) {
 		pending = String(record.payload, Charsets.UTF_8)
+		recorded = pending
+		mismatchSince = -1
 		flush()
 	}
 
@@ -225,7 +232,28 @@ abstract class ScreenReplayCore {
 
 	fun flush() {
 		switchScreen()
+		closeUnrecorded()
 		applyState()
+	}
+
+	// Older recordings have no close for an OpenMenu packet a mod swallowed, so replaying that packet opens a menu the
+	// player never saw. If the live screen still differs from the recorded one after a couple of ticks, switch back.
+	private fun closeUnrecorded() {
+		val name = recorded ?: return
+		if (pending != null || Keyframe.rolling) return
+		val current = if (Keyframe.previewing) previewed else Minecraft.getInstance().gui.screen()
+		if (current == null || current.javaClass.name == name) {
+			mismatchSince = -1
+			return
+		}
+		val tick = Keyframe.tick
+		if (mismatchSince !in 0..tick) {
+			mismatchSince = tick
+		} else if (tick - mismatchSince >= UNRECORDED_SCREEN_GRACE_TICKS) {
+			recorded = null
+			pending = name
+			switchScreen()
+		}
 	}
 
 	private fun switchScreen() {

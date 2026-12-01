@@ -54,23 +54,32 @@ private val ALL_FORMATS = ColorFormat.entries.toSet()
 private val YUV420_ONLY = setOf(ColorFormat.YUV420)
 private val YUV420_8_10 = setOf(ColorFormat.YUV420, ColorFormat.YUV420_10)
 
-enum class VideoEncoder(val ffmpegName: String, val codec: Codec, val qualityArgs: String, val formats: Set<ColorFormat>, val vaapi: Boolean = false) {
+private const val PLAIN_BITRATE = "-b:v {b} -maxrate {b} -bufsize {b2}"
+
+enum class VideoEncoder(
+	val ffmpegName: String,
+	val codec: Codec,
+	val qualityArgs: String,
+	val formats: Set<ColorFormat>,
+	val vaapi: Boolean = false,
+	val bitrateArgs: String = PLAIN_BITRATE,
+) {
 	X264("libx264", Codec.H264, "-crf {q}", ALL_FORMATS),
 	X265("libx265", Codec.HEVC, "-crf {q}", ALL_FORMATS),
 	SVT_AV1("libsvtav1", Codec.AV1, "-crf {q}", YUV420_8_10),
 	VP9("libvpx-vp9", Codec.VP9, "-crf {q} -b:v 0", ALL_FORMATS),
-	NVENC_H264("h264_nvenc", Codec.H264, "-rc vbr -cq {q} -b:v 0", setOf(ColorFormat.YUV420, ColorFormat.YUV444)),
-	NVENC_HEVC("hevc_nvenc", Codec.HEVC, "-rc vbr -cq {q} -b:v 0", YUV420_8_10 + ColorFormat.YUV444),
-	NVENC_AV1("av1_nvenc", Codec.AV1, "-rc vbr -cq {q} -b:v 0", YUV420_8_10),
-	AMF_H264("h264_amf", Codec.H264, "-rc cqp -qp_i {q} -qp_p {q} -qp_b {q}", YUV420_ONLY),
-	AMF_HEVC("hevc_amf", Codec.HEVC, "-rc cqp -qp_i {q} -qp_p {q}", YUV420_8_10),
+	NVENC_H264("h264_nvenc", Codec.H264, "-rc vbr -cq {q} -b:v 0", setOf(ColorFormat.YUV420, ColorFormat.YUV444), bitrateArgs = "-rc vbr $PLAIN_BITRATE"),
+	NVENC_HEVC("hevc_nvenc", Codec.HEVC, "-rc vbr -cq {q} -b:v 0", YUV420_8_10 + ColorFormat.YUV444, bitrateArgs = "-rc vbr $PLAIN_BITRATE"),
+	NVENC_AV1("av1_nvenc", Codec.AV1, "-rc vbr -cq {q} -b:v 0", YUV420_8_10, bitrateArgs = "-rc vbr $PLAIN_BITRATE"),
+	AMF_H264("h264_amf", Codec.H264, "-rc cqp -qp_i {q} -qp_p {q} -qp_b {q}", YUV420_ONLY, bitrateArgs = "-rc vbr_peak -b:v {b} -maxrate {b}"),
+	AMF_HEVC("hevc_amf", Codec.HEVC, "-rc cqp -qp_i {q} -qp_p {q}", YUV420_8_10, bitrateArgs = "-rc vbr_peak -b:v {b} -maxrate {b}"),
 	QSV_H264("h264_qsv", Codec.H264, "-global_quality {q}", YUV420_ONLY),
 	QSV_HEVC("hevc_qsv", Codec.HEVC, "-global_quality {q}", YUV420_8_10),
-	VAAPI_H264("h264_vaapi", Codec.H264, "-rc_mode CQP -qp {q}", YUV420_ONLY, vaapi = true),
-	VAAPI_HEVC("hevc_vaapi", Codec.HEVC, "-rc_mode CQP -qp {q}", YUV420_8_10, vaapi = true),
-	VAAPI_AV1("av1_vaapi", Codec.AV1, "-rc_mode CQP -qp {qindex}", YUV420_8_10, vaapi = true),
-	PRORES("prores_ks", Codec.PRORES, "", setOf(ColorFormat.YUV422_10, ColorFormat.YUV444_10)),
-	FFV1("ffv1", Codec.FFV1, "", ALL_FORMATS),
+	VAAPI_H264("h264_vaapi", Codec.H264, "-rc_mode CQP -qp {q}", YUV420_ONLY, vaapi = true, bitrateArgs = "-rc_mode VBR $PLAIN_BITRATE"),
+	VAAPI_HEVC("hevc_vaapi", Codec.HEVC, "-rc_mode CQP -qp {q}", YUV420_8_10, vaapi = true, bitrateArgs = "-rc_mode VBR $PLAIN_BITRATE"),
+	VAAPI_AV1("av1_vaapi", Codec.AV1, "-rc_mode CQP -qp {qindex}", YUV420_8_10, vaapi = true, bitrateArgs = "-rc_mode VBR $PLAIN_BITRATE"),
+	PRORES("prores_ks", Codec.PRORES, "", setOf(ColorFormat.YUV422_10, ColorFormat.YUV444_10), bitrateArgs = ""),
+	FFV1("ffv1", Codec.FFV1, "", ALL_FORMATS, bitrateArgs = ""),
 }
 
 object Ffmpeg {
@@ -159,16 +168,25 @@ object Ffmpeg {
 	fun videoCommand(ffmpeg: Path, settings: ExportSettings, output: Path, nv12: Boolean = false, totalFrames: Int = 0): List<String> = buildList {
 		addAll(listOf(ffmpeg.toString(), "-hide_banner", "-loglevel", "warning", "-y"))
 		if (settings.encoder.vaapi) addAll(VAAPI_DEVICE)
-		addAll(listOf("-f", "rawvideo", "-s", "${settings.width}x${settings.height}", "-r", "${settings.fps}"))
+		addAll(listOf("-f", "rawvideo", "-s", "${settings.width}x${settings.height}", "-r", "${settings.renderFps}"))
 		val fades = videoFades(settings, totalFrames)
+		val blur = blurFilters(settings)
 		if (nv12) {
-			addAll(listOf("-pix_fmt", "nv12", "-color_range", "tv", "-colorspace", "bt709", "-i", "pipe:0", "-an", "-vf", (fades + outputFormat(settings)).joinToString(",")))
+			addAll(listOf("-pix_fmt", "nv12", "-color_range", "tv", "-colorspace", "bt709", "-i", "pipe:0", "-an", "-vf", (blur + fades + outputFormat(settings)).joinToString(",")))
 		} else {
-			val filters = listOf("vflip", "scale=in_range=pc:out_range=tv:out_color_matrix=bt709") + fades + outputFormat(settings)
+			val filters = blur + listOf("vflip", "scale=in_range=pc:out_range=tv:out_color_matrix=bt709") + fades + outputFormat(settings)
 			addAll(listOf("-pix_fmt", "rgb0", "-i", "pipe:0", "-an", "-vf", filters.joinToString(",")))
 		}
+		if (blur.isNotEmpty()) addAll(listOf("-r", "${settings.fps}"))
 		addAll(encodeArgs(settings))
 		addAll(listOf("-f", "matroska", output.toString()))
+	}
+
+	internal fun blurFilters(settings: ExportSettings): List<String> {
+		val samples = settings.blurSamples
+		if (samples <= 1) return emptyList()
+		val blended = Math.clamp(Math.round(samples * settings.shutter).toLong(), 1, samples)
+		return listOf("tmix=frames=$blended", "select=not(mod(n+1\\,$samples))", "setpts=N/${settings.fps}/TB")
 	}
 
 	private fun outputFormat(settings: ExportSettings): List<String> =
@@ -176,7 +194,12 @@ object Ffmpeg {
 
 	private fun encodeArgs(settings: ExportSettings): List<String> = buildList {
 		addAll(listOf("-c:v", settings.encoder.ffmpegName, "-g", "${keyframeGap(settings.keyframeInterval, settings.fps)}"))
-		addAll(splitArgs(settings.encoder.qualityArgs.replace("{q}", "${settings.quality}").replace("{qindex}", "${settings.quality * 4}")))
+		val rate = if (settings.videoBitrate > 0) {
+			settings.encoder.bitrateArgs.replace("{b2}", "${settings.videoBitrate * 2}").replace("{b}", "${settings.videoBitrate}")
+		} else {
+			settings.encoder.qualityArgs.replace("{q}", "${settings.quality}").replace("{qindex}", "${settings.quality * 4}")
+		}
+		addAll(splitArgs(rate))
 		addAll(listOf("-colorspace", "bt709", "-color_primaries", "bt709", "-color_trc", "bt709", "-color_range", "tv"))
 		addAll(splitArgs(settings.extraArgs))
 	}
@@ -212,9 +235,9 @@ object Ffmpeg {
 			repeat(tracks.size + 2) { addAll(listOf("-map", "[a$it]")) }
 		}
 		addAll(listOf("-c:v", "copy"))
-		if (pcm != null) addAll(listOf("-c:a", settings.container.audioCodec, "-b:a", "192k"))
+		if (pcm != null) addAll(listOf("-c:a", settings.container.audioCodec, "-b:a", "${settings.audioKbps}k"))
 		if (pcm != null) addAll(audioTitleArgs(settings))
-		addAll(containerArgs(settings, output, null))
+		addAll(containerArgs(settings, output))
 	}
 
 	internal fun trackGraph(settings: ExportSettings, tracks: Int, fades: List<String>): String {
@@ -232,16 +255,15 @@ object Ffmpeg {
 	private fun audioTitleArgs(settings: ExportSettings): List<String> =
 		settings.audioTitles.withIndex().flatMap { (i, title) -> listOf("-metadata:s:a:$i", "title=$title", "-metadata:s:a:$i", "handler_name=$title") }
 
-	fun concatCommand(ffmpeg: Path, list: Path, settings: ExportSettings, output: Path, attachment: Path? = null): List<String> = buildList {
+	fun concatCommand(ffmpeg: Path, list: Path, settings: ExportSettings, output: Path): List<String> = buildList {
 		addAll(listOf(ffmpeg.toString(), "-hide_banner", "-loglevel", "warning", "-y", "-f", "concat", "-safe", "0", "-i", list.toString(), "-map", "0", "-c", "copy"))
 		addAll(audioTitleArgs(settings))
-		addAll(containerArgs(settings, output, attachment))
+		addAll(containerArgs(settings, output))
 	}
 
-	private fun containerArgs(settings: ExportSettings, output: Path, attachment: Path?): List<String> = buildList {
+	private fun containerArgs(settings: ExportSettings, output: Path): List<String> = buildList {
 		val container = settings.container
 		val isoBased = container == Container.MP4 || container == Container.MOV
-		if (attachment != null) addAll(listOf("-attach", attachment.toString(), "-metadata:s:t", "mimetype=application/zip"))
 		if (isoBased && settings.encoder.codec == Codec.HEVC) addAll(listOf("-tag:v", "hvc1"))
 		if (isoBased) addAll(listOf("-movflags", "+faststart"))
 		addAll(listOf("-f", container.muxer, output.toString()))
@@ -280,18 +302,18 @@ object Ffmpeg {
 		return chains.joinToString(";")
 	}
 
-	fun transitionCommand(ffmpeg: Path, parts: List<Path>, graph: String, settings: ExportSettings, output: Path, attachment: Path? = null): List<String> = buildList {
+	fun transitionCommand(ffmpeg: Path, parts: List<Path>, graph: String, settings: ExportSettings, output: Path): List<String> = buildList {
 		addAll(listOf(ffmpeg.toString(), "-hide_banner", "-loglevel", "warning", "-y"))
 		if (settings.encoder.vaapi) addAll(VAAPI_DEVICE)
 		for (part in parts) addAll(listOf("-i", part.toString()))
 		addAll(listOf("-filter_complex", graph, "-map", "[video]"))
 		if (settings.audio) {
 			repeat(settings.audioStreams) { addAll(listOf("-map", if (it == 0) "[audio]" else "[audio_$it]")) }
-			addAll(listOf("-c:a", settings.container.audioCodec, "-b:a", "192k"))
+			addAll(listOf("-c:a", settings.container.audioCodec, "-b:a", "${settings.audioKbps}k"))
 			addAll(audioTitleArgs(settings))
 		}
 		addAll(encodeArgs(settings))
-		addAll(containerArgs(settings, output, attachment))
+		addAll(containerArgs(settings, output))
 	}
 
 	internal fun concatList(parts: List<Path>): String =

@@ -68,7 +68,7 @@ internal fun EditorPages() {
 			HorizontalLine()
 			Row(Modifier.fillMaxWidth().weight(1f)) {
 				SlidePane(!exporting, recordingsWidth, Alignment.End) {
-					Label("Recordings", Modifier.padding(bottom = PANEL_GAP), size = 15.sp, weight = FontWeight.SemiBold)
+					Label("Library", Modifier.padding(bottom = PANEL_GAP), size = 15.sp, weight = FontWeight.SemiBold)
 					RecordingList()
 				}
 				PreviewArea(Modifier.weight(1f).fillMaxHeight())

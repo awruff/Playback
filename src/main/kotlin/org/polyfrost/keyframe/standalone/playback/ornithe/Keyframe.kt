@@ -27,6 +27,7 @@ import net.minecraft.client.gui.ChatMessage
 import net.minecraft.text.Text
 import org.polyfrost.keyframe.standalone.compat.*
 import org.polyfrost.keyframe.standalone.mixin.ornithe.Mixin_ChatGui_Chat
+import org.polyfrost.keyframe.standalone.mixin.ornithe.Mixin_ClientChunkCache_Rewind
 import java.io.ByteArrayInputStream
 import java.io.ByteArrayOutputStream
 import java.io.DataInputStream
@@ -45,8 +46,6 @@ object Keyframe : KeyframeCore() {
 	override val worldChangePlay by lazy { playIds { it is PlayerRespawnS2CPacket } }
 	override val noisyPlay by lazy { playIds { it is SoundEventS2CPacket || it is ParticleS2CPacket || it is WorldEventS2CPacket } }
 	override val chatPlay by lazy { playIds { it is ChatMessageS2CPacket } }
-
-	override val rollsInMenu = true
 
 	override fun openChannel(header: ReplayHeader): Pair<EmbeddedChannel, Connection> {
 		val connection = Connection(PacketFlow.CLIENTBOUND)
@@ -67,6 +66,12 @@ object Keyframe : KeyframeCore() {
 
 	override fun clearWorld(level: ClientLevel, player: LocalPlayer) {
 		level.entities.toList().filter { it !== player }.forEach { level.removeEntity(it.networkId) }
+		// Replaying chunk packets loads a second chunk object at each loaded position. The old one stays in the
+		// chunk list with its entities, and renderers like Argentum keep drawing them. The player comes out first
+		// so the unload doesn't remove it from the world; it rejoins a chunk on its next tick.
+		if (player.inChunk) level.getChunkAt(player.chunkX, player.chunkZ).removeEntity(player)
+		player.inChunk = false
+		(level.chunkSource as Mixin_ClientChunkCache_Rewind).`keyframe$getChunks`().toList().forEach { level.updateChunk(it.chunkX, it.chunkZ, false) }
 		player.inventory.clear()
 		val scoreboard = level.scoreboard
 		scoreboard.objectives.toList().forEach(scoreboard::removeObjective)

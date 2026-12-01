@@ -355,6 +355,53 @@ class ReplayFileTest {
 		generateSequence { reader.next()?.tick }.toList()
 	}
 
+	@Test
+	fun scanFindsTransfersAndBreaksAsEntries() {
+		val path = write("entries.pbrm") { writer ->
+			writer.write(ReplayFile.CONFIG_FRAME, 0, byteArrayOf(0))
+			writer.write(ReplayFile.CONFIG_FRAME, 1, byteArrayOf(0))
+			for (tick in 2 until 300) writer.write(ReplayFile.PLAY_FRAME, tick, byteArrayOf(1))
+			writer.write(ReplayFile.CONFIG_FRAME, 300, byteArrayOf(0))
+			for (tick in 301 until 500) writer.write(ReplayFile.PLAY_FRAME, tick, byteArrayOf(1))
+			writer.write(ReplayFile.SESSION_BREAK, 500, ByteArray(0))
+			writer.write(ReplayFile.CONFIG_FRAME, 520, byteArrayOf(0))
+			writer.write(ReplayFile.PLAY_FRAME, 521, byteArrayOf(1))
+		}
+		assertEquals(listOf(0, 300, 520), scanRecording(path, header.protocol).entries)
+	}
+
+	@Test
+	fun skipBeforeDropsOnlyEarlierChunks() {
+		val path = write("skip.pbrm") { writer ->
+			for (tick in 0 until 1000) writer.write(ReplayFile.PLAY_FRAME, tick, byteArrayOf(tick.toByte()))
+		}
+		ReplayReader(path, header.protocol).use { reader ->
+			reader.skipBefore(650)
+			val first = reader.next()!!.tick
+			assert(first in 500..650) { "first record after skipping was at $first" }
+			val ticks = generateSequence { reader.next() }.map { it.tick }.toList()
+			assertEquals((first + 1 until 1000).toList(), ticks)
+		}
+		ReplayReader(path, header.protocol).use { reader ->
+			reader.skipBefore(5000)
+			assertEquals(1, generateSequence { reader.next() }.count { it.tick == 999 })
+		}
+	}
+
+	@Test
+	fun droppedPayloadsKeepTheirTicks() {
+		val path = write("payloads.pbrm") { writer ->
+			writer.write(ReplayFile.PLAY_FRAME, 3, byteArrayOf(1, 2, 3))
+			writer.write(ReplayFile.SNAPSHOT, 4, byteArrayOf(4))
+		}
+		ReplayReader(path, header.protocol).use { reader ->
+			val skipped = reader.next { type, _ -> type != ReplayFile.PLAY_FRAME }!!
+			assertEquals(3, skipped.tick)
+			assertEquals(0, skipped.payload.size)
+			assertContentEquals(byteArrayOf(4), reader.next { type, _ -> type != ReplayFile.PLAY_FRAME }!!.payload)
+		}
+	}
+
 	private fun write(name: String, block: (ReplayWriter) -> Unit): Path {
 		val path = dir.resolve(name)
 		ReplayWriter(path, header).use(block)

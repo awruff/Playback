@@ -145,7 +145,10 @@ public abstract class MixinRecorder implements ShadowRecorder {
         return false;
     }
 
-    @ModifyExpressionValue(method = {"writeLocalData", "writeSnapshot"}, at = @At(value = "FIELD", target = "Lcom/moulberry/flashback/configuration/FlashbackConfigV1$SubcategoryRecording;recordHotbar:Z"))
+    @ModifyExpressionValue(method = {"writeLocalData", "writeSnapshot"}, at = {
+            @At(value = "FIELD", target = "Lcom/moulberry/flashback/configuration/FlashbackConfigV1$SubcategoryRecording;recordHotbar:Z"),
+            @At(value = "FIELD", target = "Lcom/moulberry/flashback/configuration/FlashbackConfigV1$SubcategoryRecording;recordFirstPerson:Z")
+    })
     private boolean keyframe$alwaysRecordHotbar(boolean original) {
         return true;
     }

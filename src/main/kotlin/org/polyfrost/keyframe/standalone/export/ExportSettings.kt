@@ -31,19 +31,55 @@ data class ExportSettings(
 	val titles: List<TitleSpan> = emptyList(),
 	val tracks: List<String> = emptyList(),
 	val trackVolumes: Map<String, Float> = emptyMap(),
+	val blurSamples: Int = 1,
+	val shutter: Float = 1f,
+	val videoBitrate: Long = 0,
 ) {
+	val renderFps: Int get() = fps * blurSamples
+
+	val audioKbps: Int get() = if (videoBitrate > 0) 128 else 192
+
 	val audioTitles: List<String> get() = if (tracks.isEmpty()) emptyList() else listOf("Mixed", "Game") + tracks
 
 	val audioStreams: Int get() = if (audio) maxOf(1, audioTitles.size) else 0
+}
+
+enum class SizeTarget(val megabytes: Int) {
+	BEST(0),
+	DISCORD(10),
+	NITRO_BASIC(50),
+	NITRO(500),
+}
+
+private const val SIZE_MARGIN = 0.9
+private const val MIN_VIDEO_BITRATE = 100_000L
+
+private const val ROUGH_BITS_PER_PIXEL = 0.1
+private const val ROUGH_LOSSLESS_BITS_PER_PIXEL = 2.0
+
+internal fun ExportSettings.sizedTo(megabytes: Int, seconds: Double): ExportSettings {
+	if (megabytes <= 0 || seconds <= 0) return this
+	val sized = copy(videoBitrate = MIN_VIDEO_BITRATE)
+	val bits = (megabytes * 1_000_000L * 8 * SIZE_MARGIN / seconds).toLong() - sized.audioStreams * sized.audioKbps * 1000L
+	return sized.copy(videoBitrate = maxOf(bits, MIN_VIDEO_BITRATE))
+}
+
+internal fun roughExportBytes(settings: ExportSettings, seconds: Double): Long {
+	val bitsPerPixel = if (settings.encoder.bitrateArgs.isEmpty()) ROUGH_LOSSLESS_BITS_PER_PIXEL else ROUGH_BITS_PER_PIXEL
+	val bitsPerSecond = if (settings.videoBitrate > 0) settings.videoBitrate.toDouble() else settings.width.toDouble() * settings.height * settings.fps * bitsPerPixel
+	val video = (bitsPerSecond * seconds / 8).toLong()
+	val pcm = if (settings.audio) (AUDIO_SAMPLE_RATE * 2 * Float.SIZE_BYTES * seconds).toLong() * (1 + settings.tracks.size) else 0L
+	return video * 2 + pcm
 }
 
 internal fun exportFrames(ticks: Int, fps: Int, speed: Float): Int = (ticks.toLong() * fps / (TICKS_PER_SECOND * speed.toDouble())).toInt()
 
 internal fun fadeFrames(seconds: Float, fps: Int, totalFrames: Int): Int = Math.clamp(Math.round(seconds * fps).toLong(), 0, totalFrames)
 
-internal fun formatProblem(encoder: VideoEncoder, container: Container, colorFormat: ColorFormat): String? = when {
+internal fun formatProblem(encoder: VideoEncoder, container: Container, colorFormat: ColorFormat, targetsSize: Boolean = false): String? = when {
 	container !in encoder.codec.containers -> "${encoder.ffmpegName} cannot be saved as ${container.extension}"
 	colorFormat !in encoder.formats -> "${encoder.ffmpegName} does not support ${colorFormat.pixelFormat}"
+	targetsSize && encoder.bitrateArgs.isEmpty() -> "${encoder.ffmpegName} can't aim for a file size. Pick another encoder or Best quality"
 	else -> null
 }
 
@@ -55,7 +91,7 @@ private val FASTEST_FIRST = listOf(
 )
 
 internal fun ExportSettings.withBestEncoder(ffmpeg: Path): ExportSettings =
-	if (autoEncoder) copy(encoder = bestEncoder(Ffmpeg.supportedEncoders(ffmpeg), container, colorFormat) ?: encoder) else this
+	if (autoEncoder) copy(encoder = bestEncoder(Ffmpeg.supportedEncoders(ffmpeg), container, colorFormat, videoBitrate > 0) ?: encoder) else this
 
-internal fun bestEncoder(supported: List<VideoEncoder>, container: Container, colorFormat: ColorFormat): VideoEncoder? =
-	FASTEST_FIRST.firstOrNull { it in supported && formatProblem(it, container, colorFormat) == null }
+internal fun bestEncoder(supported: List<VideoEncoder>, container: Container, colorFormat: ColorFormat, targetsSize: Boolean = false): VideoEncoder? =
+	FASTEST_FIRST.firstOrNull { it in supported && formatProblem(it, container, colorFormat, targetsSize) == null }

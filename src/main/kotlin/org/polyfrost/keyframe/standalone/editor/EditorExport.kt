@@ -5,18 +5,20 @@ import net.minecraft.util.Util
 import org.polyfrost.keyframe.standalone.Standalone
 import org.polyfrost.keyframe.standalone.StandaloneConfig
 import org.polyfrost.keyframe.standalone.compat.*
-import org.polyfrost.keyframe.standalone.export.Container
 import org.polyfrost.keyframe.standalone.export.Export
 import org.polyfrost.keyframe.standalone.export.ExportSettings
 import org.polyfrost.keyframe.standalone.export.Ffmpeg
 import org.polyfrost.keyframe.standalone.export.TitleSpan
 import org.polyfrost.keyframe.standalone.export.ffmpegInstallRoot
 import org.polyfrost.keyframe.standalone.export.exportFrames
+import org.polyfrost.keyframe.standalone.export.roughExportBytes
+import org.polyfrost.keyframe.standalone.export.sizedTo
 import org.polyfrost.keyframe.standalone.export.withBestEncoder
 import org.polyfrost.keyframe.standalone.playback.Keyframe
 import org.polyfrost.keyframe.standalone.recording.Clip
-import org.polyfrost.keyframe.standalone.recording.EmbeddedReplay
 import org.polyfrost.keyframe.standalone.recording.Recorder
+import org.polyfrost.oneconfig.api.notifications.v1.NotificationType
+import org.polyfrost.oneconfig.api.platform.v1.DesktopHelper
 import org.polyfrost.oneconfig.api.notifications.v1.Notifications
 import org.slf4j.LoggerFactory
 import java.io.IOException
@@ -33,9 +35,22 @@ object EditorExport {
 
 	private var job: Job? = null
 
-	fun start(project: Project, settings: ExportSettings) {
+	fun start(project: Project, base: ExportSettings): String? {
+		val seconds = totalTicks(project.clips).toDouble() / TICKS_PER_SECOND
+		val tracks = project.clips.flatMap { Editor.info(it)?.tracks.orEmpty() }.distinct()
+		val settings = base.copy(tracks = tracks).sizedTo(StandaloneConfig.sizeTarget.megabytes, seconds)
+		val needed = roughExportBytes(settings, seconds)
+		val free = freeBytes(settings.outputDir)
+		if (free < needed) return "Not enough disk space: this video needs about ${needed shr 20} MB and only ${free shr 20} MB is free. Free some up or pick another output folder"
 		val stem = "keyframe-${Util.getFilenameFormattedDateTime()}"
 		job = Job(project, settings, stem, settings.outputDir.resolve(".$stem-parts"))
+		return null
+	}
+
+	private fun freeBytes(dir: Path): Long {
+		var existing: Path? = dir.toAbsolutePath()
+		while (existing != null && !Files.exists(existing)) existing = existing.parent
+		return existing?.let { runCatching { Files.getFileStore(it).usableSpace }.getOrNull() } ?: Long.MAX_VALUE
 	}
 
 	fun tick() {
@@ -54,7 +69,7 @@ object EditorExport {
 		val file = Recorder.replayFile(clip.file)
 		try {
 			if (job.clips.size > 1) Notifications.info("Keyframe", "Rendering part ${index + 1} of ${job.clips.size}")
-			Keyframe.start(file, partSettings(job, index), Clip(clip.start, clip.end))
+			Keyframe.start(file, partSettings(job, index), Clip(clip.start, clip.end), entries = Editor.info(clip)?.entries.orEmpty())
 		} catch (e: Exception) {
 			LOGGER.error("Could not render {}", clip.file, e)
 			Notifications.error("Keyframe", "Could not render part ${index + 1}: ${e.message}")
@@ -74,7 +89,6 @@ object EditorExport {
 			fadeIn = clip.fadeIn.toFloat() / TICKS_PER_SECOND,
 			fadeOut = clip.fadeOut.toFloat() / TICKS_PER_SECOND,
 			titles = titles,
-			tracks = job.clips.flatMap { Editor.info(it)?.tracks.orEmpty() }.distinct(),
 			trackVolumes = clip.volumes,
 		)
 	}
@@ -100,7 +114,7 @@ object EditorExport {
 			if (failure == null) clean(job)
 			mc.execute {
 				if (failure == null) {
-					Notifications.success("Keyframe", "Saved ${output.fileName}")
+					Notifications.send("Keyframe", "Saved ${output.fileName}. Click to open the folder", NotificationType.SUCCESS, onClick = Runnable { DesktopHelper.open(output.parent.toFile()) })
 				} else {
 					Notifications.error("Keyframe", "Could not join the parts: $failure. They are in ${job.parts}")
 				}
@@ -114,16 +128,13 @@ object EditorExport {
 		val log = job.parts.resolve("join.log")
 		val joined = job.parts.resolve("joined.tmp")
 		Files.writeString(list, Ffmpeg.concatList(parts))
-		val container = job.settings.container
-		val embedded = if (StandaloneConfig.embedRecording && container != Container.WEBM) EmbeddedReplay.pack(job.clips, job.parts) else null
-		val attachment = embedded.takeIf { container == Container.MKV }
 		val crossfades = job.clips.indices.map { overlap(job.clips, it).toDouble() / TICKS_PER_SECOND }
 		val command = if (crossfades.any { it > 0 }) {
 			val settings = job.settings.withBestEncoder(ffmpeg)
 			val durations = job.clips.map { exportFrames(it.length, settings.fps, it.speed).toDouble() / settings.fps }
-			Ffmpeg.transitionCommand(ffmpeg, parts, Ffmpeg.transitionGraph(durations, crossfades, settings), settings, joined, attachment)
+			Ffmpeg.transitionCommand(ffmpeg, parts, Ffmpeg.transitionGraph(durations, crossfades, settings), settings, joined)
 		} else {
-			Ffmpeg.concatCommand(ffmpeg, list, job.settings, joined, attachment)
+			Ffmpeg.concatCommand(ffmpeg, list, job.settings, joined)
 		}
 		val process = ProcessBuilder(command)
 			.redirectErrorStream(true)
@@ -132,7 +143,6 @@ object EditorExport {
 		process.outputStream.close()
 		val exit = process.waitFor()
 		if (exit != 0) return Files.readString(log).trim().takeLast(300).ifEmpty { "ffmpeg exited with code $exit" }
-		if (embedded != null && container != Container.MKV) EmbeddedReplay.appendBox(joined, embedded)
 		Files.move(joined, output, StandardCopyOption.ATOMIC_MOVE)
 		return null
 	}

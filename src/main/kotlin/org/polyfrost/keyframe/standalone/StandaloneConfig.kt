@@ -9,6 +9,7 @@ import org.polyfrost.keyframe.standalone.editor.settingsVersion
 import org.polyfrost.keyframe.standalone.export.ColorFormat
 import org.polyfrost.keyframe.standalone.export.Container
 import org.polyfrost.keyframe.standalone.export.ExportSettings
+import org.polyfrost.keyframe.standalone.export.SizeTarget
 import org.polyfrost.keyframe.standalone.export.VideoEncoder
 import org.polyfrost.keyframe.standalone.export.bestEncoder
 import org.polyfrost.keyframe.standalone.recording.Recorder
@@ -63,6 +64,23 @@ object StandaloneConfig : Config("keyframe-standalone.json", "assets/keyframe/ic
 	@Dropdown(title = "File type", options = ["MP4", "MKV", "MOV", "WebM"], category = "Export")
 	var container = Container.MP4
 
+	@Dropdown(
+		title = "File size",
+		description = "Aims the whole video at a size you can upload. Lower sizes look worse on long videos",
+		options = ["Best quality", "10 MB (Discord)", "50 MB (Nitro Basic)", "500 MB (Nitro)"],
+		category = "Export",
+	)
+	var sizeTarget = SizeTarget.BEST
+
+	@Switch(title = "Motion blur", description = "Blends several rendered frames into each video frame, like a real camera. Exports take longer", category = "Export", subcategory = "Motion blur")
+	var motionBlur = false
+
+	@NumberOption(title = "Blur samples", description = "Frames rendered for each video frame. More is smoother but slower to export", min = 2f, max = 32f, category = "Export", subcategory = "Motion blur")
+	var blurSamples = 8
+
+	@NumberOption(title = "Shutter angle", description = "How much of each frame's motion is blended. 180° looks like film, 360° blurs the most", unit = "°", min = 15f, max = 360f, category = "Export", subcategory = "Motion blur")
+	var shutterAngle = 180
+
 	@Text(title = "Output folder", description = "Empty saves to keyframe/exports", category = "Export")
 	var outputFolder = ""
 
@@ -74,9 +92,6 @@ object StandaloneConfig : Config("keyframe-standalone.json", "assets/keyframe/ic
 
 	@Switch(title = "Show preview while exporting", description = "Off shows only the status text", category = "Export")
 	var preview = true
-
-	@Switch(title = "Embed the recording", description = "Stores the part of the recording each video was made from inside the video, so it can be opened again. Not supported for WebM", category = "Export")
-	var embedRecording = true
 
 	@Text(title = "Extra ffmpeg arguments", description = "Added after the options above, so they can override them", category = "Export")
 	var extraArgs = ""
@@ -103,6 +118,18 @@ object StandaloneConfig : Config("keyframe-standalone.json", "assets/keyframe/ic
 	@Keybind(title = "Save Shadow Replay", description = "Saves the last few seconds of gameplay as a clip", category = "Shadow Replay")
 	var saveKey: OneConfigKeybind = KeybindHelper.builder().key(InputConstants.KEY_F8).name("Save Shadow Replay").category("Keyframe").inScreens()
 		.action(ShadowReplay::saveLast).register()
+
+	@Keybind(title = "Save last 15 seconds", description = "Saves a short clip whatever the clip length is", category = "Shadow Replay")
+	var save15Key: OneConfigKeybind = KeybindHelper.builder().name("Save last 15 seconds").category("Keyframe").inScreens()
+		.action(Runnable { ShadowReplay.save(15) }).register()
+
+	@Keybind(title = "Save last 30 seconds", description = "Saves a medium clip whatever the clip length is", category = "Shadow Replay")
+	var save30Key: OneConfigKeybind = KeybindHelper.builder().name("Save last 30 seconds").category("Keyframe").inScreens()
+		.action(Runnable { ShadowReplay.save(30) }).register()
+
+	@Keybind(title = "Pause Shadow Replay", description = "Stops keeping clips without leaving the game. Press again to resume", category = "Shadow Replay")
+	var pauseKey: OneConfigKeybind = KeybindHelper.builder().name("Pause Shadow Replay").category("Keyframe").inScreens()
+		.action(ShadowReplay::togglePause).register()
 
 	@Slider(title = "Clip length", description = "Seconds of gameplay in each clip", min = 5f, max = 120f, step = 5f, category = "Shadow Replay")
 	var clipLength = 30
@@ -144,7 +171,12 @@ object StandaloneConfig : Config("keyframe-standalone.json", "assets/keyframe/ic
 
 	fun exportSettings(): ExportSettings {
 		val exports = FabricLoader.getInstance().gameDir.resolve(outputFolder.trim().ifEmpty { "keyframe/exports" })
-		val encoder = if (autoEncoder) bestEncoder(supportedEncoders, container, colorFormat) ?: encoder else encoder
-		return ExportSettings(width, height, frameRate, keyframeInterval, encoder, quality, colorFormat, container, extraArgs, audio, hud, preview, ffmpegPath, exports, autoEncoder)
+		val targetsSize = sizeTarget != SizeTarget.BEST
+		val encoder = if (autoEncoder) bestEncoder(supportedEncoders, container, colorFormat, targetsSize) ?: encoder else encoder
+		return ExportSettings(
+			width, height, frameRate, keyframeInterval, encoder, quality, colorFormat, container, extraArgs, audio, hud, preview, ffmpegPath, exports, autoEncoder,
+			blurSamples = if (motionBlur) Math.clamp(blurSamples.toLong(), 2, 32) else 1,
+			shutter = Math.clamp(shutterAngle.toLong(), 15, 360) / 360f,
+		)
 	}
 }

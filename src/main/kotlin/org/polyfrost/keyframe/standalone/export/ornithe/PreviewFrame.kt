@@ -27,6 +27,10 @@ object PreviewFrame {
 	var guiHeight = 0
 		private set
 
+	@JvmStatic
+	var guiScale = 0
+		private set
+
 	fun draw() {
 		val area = PreviewTexture.bounds ?: return
 		if (!Keyframe.previewing) return
@@ -74,12 +78,21 @@ object PreviewFrame {
 		GlStateManager.viewport((area.x * window.scale).toInt(), 0, (area.width * pixels).toInt(), mc.height)
 		guiWidth = area.width
 		guiHeight = area.height
+		guiScale = window.scale
+		val displayWidth = mc.width
+		val displayHeight = mc.height
+		// PolyCrosshair and VanillaHUD center on mc.width/height, so those must match the preview while the HUD draws
+		mc.width = area.width * window.scale
+		mc.height = area.height * window.scale
 		try {
 			mc.gameRenderer.setupGuiState()
 			draw.run()
 		} finally {
 			guiWidth = 0
 			guiHeight = 0
+			guiScale = 0
+			mc.width = displayWidth
+			mc.height = displayHeight
 			GlStateManager.viewport(0, 0, mc.width, mc.height)
 			mc.gameRenderer.setupGuiState()
 		}

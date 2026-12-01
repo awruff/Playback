@@ -347,4 +347,33 @@ class FfmpegTest {
 		val prores = Ffmpeg.probeCommand(ffmpeg, VideoEncoder.PRORES)
 		assertEquals("yuv422p10le", prores[prores.indexOf("-pix_fmt") + 1])
 	}
+
+	@Test
+	fun `motion blur renders faster and keeps one blended frame per sample group`() {
+		val blurred = settings().copy(blurSamples = 8, shutter = 0.5f)
+		val command = Ffmpeg.videoCommand(Path.of("ffmpeg"), blurred, Path.of("out.mkv"), nv12 = true).joinToString(" ")
+		assertContains(command, "-f rawvideo -s 1920x1080 -r 480 ")
+		assertContains(command, "-vf tmix=frames=4,select=not(mod(n+1\\,8)),setpts=N/60/TB,format=yuv420p -r 60 -c:v libx264 ")
+		assertEquals(emptyList(), Ffmpeg.blurFilters(settings()))
+	}
+
+	@Test
+	fun `a size target swaps quality for a bitrate`() {
+		val sized = settings().copy(videoBitrate = 2_000_000)
+		assertContains(Ffmpeg.videoCommand(Path.of("ffmpeg"), sized, Path.of("out.mkv")).joinToString(" "), "-c:v libx264 -g 120 -b:v 2000000 -maxrate 2000000 -bufsize 4000000 ")
+		val nvenc = Ffmpeg.videoCommand(Path.of("ffmpeg"), sized.copy(encoder = VideoEncoder.NVENC_H264), Path.of("out.mkv")).joinToString(" ")
+		assertContains(nvenc, "-rc vbr -b:v 2000000 ")
+		assertFalse("-cq" in nvenc)
+		val audio = Ffmpeg.muxCommand(Path.of("ffmpeg"), Path.of("v.mkv"), Path.of("a.pcm"), sized.copy(audio = true), Path.of("o.mp4")).joinToString(" ")
+		assertContains(audio, "-b:a 128k")
+		assertEquals("ffv1 can't aim for a file size. Pick another encoder or Best quality", formatProblem(VideoEncoder.FFV1, Container.MKV, ColorFormat.YUV420, targetsSize = true))
+	}
+
+	@Test
+	fun `size targets leave room for audio`() {
+		val withAudio = settings().copy(audio = true).sizedTo(10, 20.0)
+		assertEquals(10_000_000L * 8 * 9 / 10 / 20 - 128_000, withAudio.videoBitrate)
+		assertEquals(100_000L, settings().sizedTo(10, 3600.0).videoBitrate)
+		assertEquals(0L, settings().sizedTo(0, 20.0).videoBitrate)
+	}
 }

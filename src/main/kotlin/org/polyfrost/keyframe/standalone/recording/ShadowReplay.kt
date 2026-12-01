@@ -18,14 +18,28 @@ internal fun clipsAtClose(pending: List<Clip>, tick: Int): List<Clip> =
 	pending.map { it.copy(end = minOf(it.end, tick)) }.filter { it.end > it.start }
 
 object ShadowReplay {
-	fun saveLast() {
-		val player = Minecraft.getInstance().player
-		if (!StandaloneConfig.shadowReplay || player == null) return
-		val seconds = StandaloneConfig.clipLength
+	var paused = false
+		private set
+	internal var resumedAt = 0
+
+	val keepsClips: Boolean get() = StandaloneConfig.shadowReplay && !paused
+
+	fun saveLast() = save(StandaloneConfig.clipLength)
+
+	fun save(seconds: Int) {
+		val player = Minecraft.getInstance().player ?: return
+		if (paused) return player.sendOverlayMessage("Shadow Replay is paused")
+		if (!StandaloneConfig.shadowReplay) return
 		val now = Recorder.currentTick
-		if (Recorder.requestClip(maxOf(now - seconds * TICKS_PER_SECOND, 0), now)) {
+		if (Recorder.requestClip(maxOf(now - seconds * TICKS_PER_SECOND, resumedAt), now)) {
 			player.sendOverlayMessage("Saving the last $seconds seconds")
 		}
+	}
+
+	fun togglePause() {
+		paused = !paused
+		if (!paused) resumedAt = Recorder.currentTick
+		Minecraft.getInstance().player?.sendOverlayMessage(if (paused) "Shadow Replay paused" else "Shadow Replay resumed")
 	}
 
 	internal fun announceSaved() {

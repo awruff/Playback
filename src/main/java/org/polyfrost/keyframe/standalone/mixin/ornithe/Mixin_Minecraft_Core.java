@@ -126,12 +126,14 @@ abstract class Mixin_Minecraft_Core {
 		at = @At(value = "FIELD", target = "Lnet/minecraft/client/Minecraft;paused:Z", opcode = Opcodes.PUTFIELD)
 	)
 	private void keyframe$holdPause(Minecraft minecraft, boolean paused, Operation<Void> original) {
-		original.call(minecraft, paused || Puppet.getPaused());
-	}
-
-	@Inject(method = "runGame", at = @At(value = "INVOKE", target = "Lnet/minecraft/client/render/pipeline/RenderTarget;draw(II)V"))
-	private void keyframe$readback(CallbackInfo ci) {
-		Export.endFrame();
+		boolean was = minecraft.isPaused();
+		boolean now = paused || Puppet.getPaused();
+		original.call(minecraft, now);
+		// Vanilla pauses sounds in pauseGame(), which is skipped while a replay is active
+		if (was != now && Keyframe.INSTANCE.getActive()) {
+			if (now) minecraft.getSoundManager().pause();
+			else minecraft.getSoundManager().resume();
+		}
 	}
 
 	@WrapWithCondition(method = "runGame", at = @At(value = "INVOKE", target = "Lorg/lwjgl/opengl/Display;sync(I)V"))
@@ -139,8 +141,10 @@ abstract class Mixin_Minecraft_Core {
 		return !Export.getActive();
 	}
 
+	// PolyCompose draws OneConfig screens in an @Inject on this call, and @Inject callbacks run before this wrapper, so read the frame back here
 	@WrapWithCondition(method = "runGame", at = @At(value = "INVOKE", target = "Lnet/minecraft/client/render/pipeline/RenderTarget;draw(II)V"))
 	private boolean keyframe$blitPreview(RenderTarget target, int width, int height) {
+		Export.endFrame();
 		return Export.presentPreview();
 	}
 

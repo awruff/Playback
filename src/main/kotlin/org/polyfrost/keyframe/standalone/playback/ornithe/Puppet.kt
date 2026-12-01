@@ -11,6 +11,7 @@ import net.minecraft.item.ItemStack
 import net.minecraft.network.PacketByteBuf
 import net.minecraft.resources.Identifier
 import org.polyfrost.keyframe.standalone.compat.*
+import org.polyfrost.keyframe.standalone.mixin.ornithe.Mixin_CreativePlayerMenu_ScreenState
 import org.polyfrost.keyframe.standalone.mixin.ornithe.Mixin_ItemInHandRenderer_Puppet
 import org.polyfrost.keyframe.standalone.mixin.ornithe.Mixin_PlayerEntity_Puppet
 import org.polyfrost.keyframe.standalone.mixin.ornithe.Mixin_StatusEffectInstance_Puppet
@@ -73,8 +74,14 @@ object Puppet : PuppetCore() {
 	fun ageWhileRolling() {
 		val mc = Minecraft.getInstance()
 		mc.world?.entities?.forEach {
-			if (it is LivingEntity && it !== mc.player && !it.removed && it.health <= 0f && ++it.deathTicks >= 20) it.remove()
+			if (it !is LivingEntity) return@forEach
+			if (it.damagedTimer > 0) it.damagedTimer--
+			if (it !== mc.player && !it.removed && it.health <= 0f && ++it.deathTicks >= 20) it.remove()
 		}
+		// The world doesn't tick while rolling, so removed entities pile up until it does. 1.8 entities compare
+		// equal by network id, so clearing a dead player late also drops a respawned one that reuses its id,
+		// leaving it stranded in its chunk.
+		mc.world?.unloadEntities()
 		val player = mc.player?.takeIf { it.health > 0f } ?: return
 		for (effect in player.statusEffects) {
 			if (effect.duration > 0) (effect as Mixin_StatusEffectInstance_Puppet).`keyframe$setDuration`(effect.duration - 1)
@@ -209,6 +216,7 @@ object Puppet : PuppetCore() {
 		for (slot in 0 until inventory.size) sampleSlot(slot, inventory.getItem(slot), changes)
 		sampleSlot(CARRIED_SLOT, inventory.cursorItem, changes)
 		val menu = player.menu
+		if (menu is Mixin_CreativePlayerMenu_ScreenState) return changes
 		menu.slots.forEachIndexed { index, slot ->
 			if (slot.inventory !== inventory) sampleSlot(menuSlot(menu.networkId, index), slot.item, changes)
 		}
@@ -232,7 +240,9 @@ object Puppet : PuppetCore() {
 				when (slot) {
 					CARRIED_SLOT -> inventory.cursorItem = decodeStack(stack)
 					in 0 until inventory.size -> inventory.setItem(slot, decodeStack(stack))
-					else -> player.menu.slots.getOrNull(menuSlotIndex(slot, player.menu.networkId))?.item = decodeStack(stack)
+					else -> player.menu.slots.getOrNull(menuSlotIndex(slot, player.menu.networkId))
+						?.takeIf { it.inventory !== inventory }
+						?.item = decodeStack(stack)
 				}
 			} catch (e: IOException) {
 				LOGGER.warn("Could not restore inventory slot {}", slot, e)

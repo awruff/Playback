@@ -384,6 +384,9 @@ object Puppet : PuppetCore() {
 	}
 
 	fun ageWhileRolling() {
+		Minecraft.getInstance().level?.entitiesForRendering()?.forEach {
+			if (it is LivingEntity && it.hurtTime > 0) it.hurtTime--
+		}
 		val player = Minecraft.getInstance().player ?: return
 		player.activeEffectsMap.values.forEach { it.tickClient() }
 		//? if >=26.3

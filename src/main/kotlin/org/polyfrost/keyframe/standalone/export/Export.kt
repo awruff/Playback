@@ -45,6 +45,7 @@ private const val MIN_NANOS_PER_TICK = 50_000_000L
 private const val READBACK_SLOTS = 6
 private const val WRITE_CHUNK = 1 shl 20
 internal const val MAX_PRE_ROLL_TICKS = 40
+private const val HEAP_HEADROOM = 128L shl 20
 
 internal class TickSchedule(private val fps: Int) {
 	private var residualTimesFps = 0L
@@ -207,7 +208,7 @@ object Export {
 
 		if (session.settings.audio) {
 			try {
-				val samples = audioSamples(session.frame.toLong(), session.settings.fps)
+				val samples = audioSamples(session.frame.toLong(), session.settings.renderFps)
 				AudioCapture.render(samples, session.pcmOut.takeIf { session.frame >= 0 })
 				Voice.render(samples, session.trackOut.takeIf { session.frame >= 0 })
 			} catch (e: Exception) {
@@ -217,7 +218,7 @@ object Export {
 		}
 
 		session.frame++
-		if (session.frame == session.totalFrames) {
+		if (session.frame == session.renderFrames) {
 			try {
 				RenderSystem.getDevice().createCommandEncoder().submit()
 				collect(session, Int.MAX_VALUE)
@@ -232,7 +233,7 @@ object Export {
 		}
 
 		session.pendingTicks = session.schedule.step(nanosPerTick(), if (session.frame >= 0) session.settings.speed else 1f)
-		session.now = session.origin + frameNanos((session.frame - session.firstFrame).toLong(), session.settings.fps)
+		session.now = session.origin + frameNanos((session.frame - session.firstFrame).toLong(), session.settings.renderFps)
 	}
 
 	//? if >=1.21.8 {
@@ -246,7 +247,7 @@ object Export {
 	fun nanos(): Long = Util.getNanos()
 
 	@JvmStatic
-	fun fps(): Int = session?.settings?.fps ?: 0
+	fun fps(): Int = session?.settings?.renderFps ?: 0
 
 	@JvmStatic
 	fun discardsFrame(): Boolean {
@@ -276,7 +277,7 @@ object Export {
 	}
 	*///?}
 
-	fun titleSeconds(): Float? = session?.takeIf { it.frame >= 0 }?.let { it.frame.toFloat() / it.settings.fps }
+	fun titleSeconds(): Float? = session?.takeIf { it.frame >= 0 }?.let { it.frame.toFloat() / it.settings.renderFps }
 
 	val titles: List<TitleSpan> get() = session?.settings?.titles.orEmpty()
 
@@ -293,9 +294,14 @@ object Export {
 			settings.width % 2 != 0 || settings.height % 2 != 0 -> "width and height must be even, got ${settings.width}x${settings.height}"
 			settings.width > maxSize || settings.height > maxSize -> "this GPU supports at most ${maxSize}x$maxSize, got ${settings.width}x${settings.height}"
 			settings.width.toLong() * settings.height * 4 > Int.MAX_VALUE -> "${settings.width}x${settings.height} is too large to read back"
+			freeHeap() < heapNeeded(settings) -> "not enough memory for ${settings.width}x${settings.height} (needs ${heapNeeded(settings) shr 20} MB, ${freeHeap() shr 20} MB free). Lower the resolution or give Minecraft more memory"
 			else -> backBufferProblem(settings.width, settings.height) ?: formatProblem(settings.encoder, settings.container, settings.colorFormat)
 		}
 	}
+
+	private fun freeHeap(): Long = Runtime.getRuntime().let { it.maxMemory() - it.totalMemory() + it.freeMemory() }
+
+	private fun heapNeeded(settings: ExportSettings): Long = settings.width.toLong() * settings.height * 4 * 2 + HEAP_HEADROOM
 
 	private fun begin(session: Session) {
 		val mc = Minecraft.getInstance()
@@ -352,7 +358,7 @@ object Export {
 
 		val lines = when {
 			session.frame < 0 -> listOf("Preparing: ${-session.frame} pre-roll frames left")
-			session.waiting -> listOf("Waiting for chunks at frame ${session.frame}/${session.totalFrames}")
+			session.waiting -> listOf("Waiting for chunks at frame ${session.frame / session.settings.blurSamples}/${session.totalFrames}")
 			else -> statusLines(session)
 		}
 		session.preview.draw(session.pixels, session.settings.width, session.settings.height, session.previewFrame, session.nv12 != null, lines)
@@ -377,7 +383,8 @@ object Export {
 		val readback = session.readbackNanos / perFrame
 		val ffmpeg = session.ffmpegNanos / perFrame
 		val render = maxOf((now - session.statusTime) / perFrame - readback - ffmpeg, 0.0)
-		return statusLines(session.frame, session.totalFrames, fps, average, render, readback, ffmpeg)
+		val samples = session.settings.blurSamples
+		return statusLines(session.frame / samples, session.totalFrames, fps / samples, average / samples, render, readback, ffmpeg)
 	}
 
 	private fun nanosPerTick(): Long {
@@ -488,7 +495,7 @@ object Export {
 		try {
 			val stdin = session.process.outputStream
 			val chunk = ByteArray(WRITE_CHUNK)
-			repeat(session.totalFrames) {
+			repeat(session.renderFrames) {
 				val slot = session.queue.take()
 				val data = slot.data!!.duplicate().clear()
 				while (data.hasRemaining()) {
@@ -678,8 +685,9 @@ object Export {
 		@Volatile
 		var writeFailure: IOException? = null
 
-		val schedule = TickSchedule(settings.fps)
-		val firstFrame = -preRollFrames(startTick, settings.fps)
+		val schedule = TickSchedule(settings.renderFps)
+		val renderFrames = totalFrames * settings.blurSamples
+		val firstFrame = -preRollFrames(startTick, settings.renderFps)
 		var frame = firstFrame
 		var pendingTicks = 0
 		var origin = 0L

@@ -48,7 +48,6 @@ import org.polyfrost.oneconfig.api.ui.v1.components.fadingEdges
 import org.polyfrost.oneconfig.api.ui.v1.components.onClick
 import org.polyfrost.oneconfig.api.ui.v1.components.rememberInteractionSource
 import org.polyfrost.oneconfig.api.ui.v1.theme.OneConfigTheme
-import org.polyfrost.oneconfig.utils.v1.NetworkUtils
 import kotlin.math.roundToInt
 
 private val FADES = listOf(0 to "Off", 10 to "0.5s", 20 to "1s", 40 to "2s")
@@ -180,7 +179,7 @@ private fun entries(menu: ContextMenu): List<MenuEntry> = when {
 			MenuEntry("Duplicate", "copy-plus") { Editor.duplicate(menu.clip) },
 			MenuEntry("Copy", "copy") { Editor.copySelected() },
 			MenuEntry("Delete", "trash") { Editor.deleteSelected() },
-			clip?.let { MenuEntry("Show in folder", "folder") { NetworkUtils.browseLink(Recorder.replayFile(it.file).parent.toUri().toString()) } },
+			clip?.let { MenuEntry("Show in folder", "folder") { Editor.reveal(Recorder.replayFile(it.file)) } },
 		)
 	}
 	menu.title != null -> listOf(

@@ -88,6 +88,7 @@ stonecutter parameters {
             replace("\"item(Lnet/minecraft/world/entity/LivingEntity;", "\"renderItem(Lnet/minecraft/world/entity/LivingEntity;")
             replace("\"extractBackground\"", "\"renderBg\"")
             replace("extractBackground", "renderBackground")
+            replace("extractBlurredBackground", "renderBlurredBackground")
             replace("extractEntityInInventoryFollowsMouse", "renderEntityInInventoryFollowsMouse")
             replace("extractDebugOverlay", "renderDebugOverlay")
             replace("extractTabList", "renderTabList")

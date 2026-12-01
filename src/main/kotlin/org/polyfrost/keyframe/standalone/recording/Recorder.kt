@@ -18,6 +18,7 @@ import org.polyfrost.keyframe.standalone.Channels
 import org.polyfrost.keyframe.standalone.Standalone
 import org.polyfrost.keyframe.standalone.StandaloneConfig
 import org.polyfrost.keyframe.standalone.compat.*
+import org.polyfrost.keyframe.standalone.export.Export
 import org.polyfrost.keyframe.standalone.playback.ChangedPayload
 import org.polyfrost.keyframe.standalone.playback.Keyframe
 import org.polyfrost.keyframe.standalone.playback.LocalEvents
@@ -25,6 +26,7 @@ import org.polyfrost.keyframe.standalone.playback.Puppet
 import org.polyfrost.keyframe.standalone.playback.ScreenReplay
 import org.slf4j.LoggerFactory
 import java.io.IOException
+import java.nio.ByteBuffer
 import java.nio.file.Files
 import java.nio.file.Path
 import java.nio.file.StandardCopyOption
@@ -65,6 +67,7 @@ object Recorder {
 	private var protocol = 0
 	private var hasRecording = false
 	private var lastClipTick = -1
+	private var windowSize: Pair<Int, Int>? = null
 	private val screenStates = ChangedPayload()
 
 	var recording = false
@@ -108,8 +111,10 @@ object Recorder {
 			this.connection = connection
 			protocol = header.protocol
 			currentTick = 0
+			ShadowReplay.resumedAt = 0
 			hasRecording = false
 			lastClipTick = -1
+			windowSize = null
 			Channels.resetWritten()
 			OpusFrames.reset()
 			this.writer = writer
@@ -143,7 +148,16 @@ object Recorder {
 		currentTick++
 		if (pendingClips.isNotEmpty()) writeDueClips()
 		val target = writer
+		target?.let(::writeWindowSize)
 		Thumbnails.tick(currentTick) { if (writer === target) target?.write(ReplayFile.THUMBNAIL, currentTick, it) }
+	}
+
+	private fun writeWindowSize(writer: ReplayWriter) {
+		val window = Minecraft.getInstance().window
+		val size = window.width to window.height
+		if (size == windowSize || Export.active || size.first <= 0 || size.second <= 0) return
+		windowSize = size
+		writer.write(ReplayFile.WINDOW_SIZE, currentTick, ByteBuffer.allocate(2 * Int.SIZE_BYTES).putInt(size.first).putInt(size.second).array())
 	}
 
 	fun writeSnapshot() {

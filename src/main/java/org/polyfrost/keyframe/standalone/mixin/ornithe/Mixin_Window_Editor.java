@@ -19,6 +19,9 @@ abstract class Mixin_Window_Editor {
 	private int height;
 
 	@Shadow
+	private int scale;
+
+	@Shadow
 	@Final
 	@Mutable
 	private double scaledWidth;
@@ -33,6 +36,7 @@ abstract class Mixin_Window_Editor {
 		if (PreviewFrame.getGuiWidth() == 0) return;
 		this.width = PreviewFrame.getGuiWidth();
 		this.height = PreviewFrame.getGuiHeight();
+		this.scale = PreviewFrame.getGuiScale();
 		this.scaledWidth = this.width;
 		this.scaledHeight = this.height;
 	}
