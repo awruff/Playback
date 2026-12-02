@@ -11,6 +11,7 @@ import net.minecraft.client.gui.widget.ListWidget
 import net.minecraft.client.gui.widget.TextFieldWidget
 import net.minecraft.client.render.Window
 import net.minecraft.client.render.platform.GlStateManager
+import net.minecraft.client.render.platform.Lighting
 import net.minecraft.item.CreativeModeTab
 import org.polyfrost.keyframe.standalone.compat.*
 import org.polyfrost.keyframe.standalone.export.PreviewFrame
@@ -100,6 +101,7 @@ object ScreenReplay : ScreenReplayCore() {
 					screen.render(cursor?.mouseX ?: -1, cursor?.mouseY ?: -1, deltaTracker.getGameTimeDeltaTicks())
 				} finally {
 					drawingPreview = null
+					Lighting.turnOff()
 				}
 				if (cursor != null) drawCursor(cursor)
 			} catch (e: RuntimeException) {
