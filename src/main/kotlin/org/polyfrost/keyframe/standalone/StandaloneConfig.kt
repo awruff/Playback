@@ -12,6 +12,7 @@ import org.polyfrost.keyframe.standalone.export.ExportSettings
 import org.polyfrost.keyframe.standalone.export.SizeTarget
 import org.polyfrost.keyframe.standalone.export.VideoEncoder
 import org.polyfrost.keyframe.standalone.export.bestEncoder
+import org.polyfrost.keyframe.standalone.playback.ScreenReplay
 import org.polyfrost.keyframe.standalone.recording.Recorder
 import org.polyfrost.keyframe.standalone.recording.ShadowReplay
 import org.polyfrost.oneconfig.api.config.v1.Config
@@ -110,26 +111,26 @@ object StandaloneConfig : Config("keyframe-standalone.json", "assets/keyframe/ic
 
 	@Keybind(title = "Toggle recording", description = "Starts or stops recording. Works on the title screen, where it finishes the recording", category = "Recording")
 	var recordKey: OneConfigKeybind = KeybindHelper.builder().key(InputConstants.KEY_F9).name("Toggle recording").category("Keyframe").inScreens()
-		.action(Recorder::toggle).register()
+		.action(unlessTyping(Recorder::toggle)).register()
 
 	@Switch(title = "Shadow Replay", description = "Lets you save the last few seconds at any time, even when you are not recording", category = "Shadow Replay")
 	var shadowReplay = true
 
 	@Keybind(title = "Save Shadow Replay", description = "Saves the last few seconds of gameplay as a clip", category = "Shadow Replay")
 	var saveKey: OneConfigKeybind = KeybindHelper.builder().key(InputConstants.KEY_F8).name("Save Shadow Replay").category("Keyframe").inScreens()
-		.action(ShadowReplay::saveLast).register()
+		.action(unlessTyping(ShadowReplay::saveLast)).register()
 
 	@Keybind(title = "Save last 15 seconds", description = "Saves a short clip whatever the clip length is", category = "Shadow Replay")
 	var save15Key: OneConfigKeybind = KeybindHelper.builder().name("Save last 15 seconds").category("Keyframe").inScreens()
-		.action(Runnable { ShadowReplay.save(15) }).register()
+		.action(unlessTyping { ShadowReplay.save(15) }).register()
 
 	@Keybind(title = "Save last 30 seconds", description = "Saves a medium clip whatever the clip length is", category = "Shadow Replay")
 	var save30Key: OneConfigKeybind = KeybindHelper.builder().name("Save last 30 seconds").category("Keyframe").inScreens()
-		.action(Runnable { ShadowReplay.save(30) }).register()
+		.action(unlessTyping { ShadowReplay.save(30) }).register()
 
 	@Keybind(title = "Pause Shadow Replay", description = "Stops keeping clips without leaving the game. Press again to resume", category = "Shadow Replay")
 	var pauseKey: OneConfigKeybind = KeybindHelper.builder().name("Pause Shadow Replay").category("Keyframe").inScreens()
-		.action(ShadowReplay::togglePause).register()
+		.action(unlessTyping(ShadowReplay::togglePause)).register()
 
 	@Slider(title = "Clip length", description = "Seconds of gameplay in each clip", min = 5f, max = 120f, step = 5f, category = "Shadow Replay")
 	var clipLength = 30
@@ -180,3 +181,5 @@ object StandaloneConfig : Config("keyframe-standalone.json", "assets/keyframe/ic
 		)
 	}
 }
+
+private fun unlessTyping(action: () -> Unit) = Runnable { if (!ScreenReplay.typing) action() }

@@ -67,8 +67,12 @@ public class PlayerStateAction implements Action {
         //ItemInHandRenderer hands = minecraft.gameRenderer.itemInHandRenderer;
         ItemStack mainHandItem = changed(lastMainHandItem, hands.mainHandItem) ? hands.mainHandItem.copy() : null;
         ItemStack offHandItem = changed(lastOffHandItem, hands.offHandItem) ? hands.offHandItem.copy() : null;
-        lastMainHandItem = hands.mainHandItem;
-        lastOffHandItem = hands.offHandItem;
+        if (mainHandItem != null) {
+            lastMainHandItem = mainHandItem;
+        }
+        if (offHandItem != null) {
+            lastOffHandItem = offHandItem;
+        }
 
         float attackDelay = player.getCurrentItemAttackStrengthDelay();
         int attackTicker = Math.min(player.attackStrengthTicker, Mth.ceil(attackDelay));

@@ -170,7 +170,7 @@ object Puppet : PuppetCore() {
 			flag(player.hasItemInUse(), USING_ITEM) or
 			flag(mc.isPaused, PAUSED) or
 			flag(player.armSwinging, SWINGING) or
-			flag(hands.`keyframe$getItemInHand`() === player.inventory.selectedItem, SHOWS_MAIN_HAND_ITEM)
+			flag(ItemStack.matches(hands.`keyframe$getItemInHand`(), player.inventory.selectedItem), SHOWS_MAIN_HAND_ITEM)
 		return encodeSnapshot(
 			Snapshot(
 				player.x,

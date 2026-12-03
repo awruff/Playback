@@ -48,6 +48,9 @@ object ScreenReplay : ScreenReplayCore() {
 			.mapNotNull { runCatching { it.isAccessible = true; it.get(screen) as T? }.getOrNull() }
 			.toList()
 
+	val typing: Boolean
+		get() = Minecraft.getInstance().screen?.let { widgets<TextFieldWidget>(it) }.orEmpty().any { it.isFocused }
+
 	fun sampleState(): ByteArray {
 		val mc = Minecraft.getInstance()
 		val screen = mc.screen

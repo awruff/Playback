@@ -32,7 +32,9 @@ import java.io.ByteArrayInputStream
 import java.io.ByteArrayOutputStream
 import java.io.DataInputStream
 import java.io.DataOutputStream
+import org.polyfrost.keyframe.standalone.recording.Recorder
 import org.polyfrost.keyframe.standalone.recording.ReplayHeader
+import java.nio.ByteBuffer
 import java.util.BitSet
 
 private const val MAX_PACKET_ID = 256
@@ -110,6 +112,32 @@ object Keyframe : KeyframeCore() {
 			}
 		}
 		return bytes.toByteArray()
+	}
+
+	private var serverChat = false
+
+	fun addServerChat(add: Runnable) {
+		serverChat = true
+		try {
+			add.run()
+		} finally {
+			serverChat = false
+		}
+	}
+
+	fun acceptsChat(text: Text, id: Int): Boolean {
+		if (serverChat) return true
+		if (active) return false
+		if (Recorder.writing) {
+			Recorder.writeChatLine(ByteBuffer.allocate(Int.SIZE_BYTES).putInt(id).array() + Text.Serializer.toJson(text).toByteArray(Charsets.UTF_8))
+		}
+		return true
+	}
+
+	override fun onChatLine(payload: ByteArray) {
+		val json = String(payload, Int.SIZE_BYTES, payload.size - Int.SIZE_BYTES, Charsets.UTF_8)
+		val text = runCatching { Text.Serializer.fromJson(json) }.getOrNull() ?: return
+		addServerChat { Minecraft.getInstance().gui.chat.addMessage(text, ByteBuffer.wrap(payload).int) }
 	}
 
 	override fun onChatHistory(payload: ByteArray) {

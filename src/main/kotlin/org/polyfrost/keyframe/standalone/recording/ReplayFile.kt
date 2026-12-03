@@ -37,7 +37,8 @@ object ReplayFile {
 	const val CHAT_HISTORY = 15
 	const val VOICE = 16
 	const val WINDOW_SIZE = 17
-	const val LAST_TYPE = WINDOW_SIZE
+	const val CHAT_LINE = 18
+	const val LAST_TYPE = CHAT_LINE
 
 	const val MARKER_STOP: Byte = 0
 	const val MARKER_START: Byte = 1

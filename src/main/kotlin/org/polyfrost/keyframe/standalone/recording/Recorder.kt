@@ -198,6 +198,10 @@ object Recorder {
 		writer.write(ReplayFile.VOICE, tick, encodeVoice(VoiceFrame(stream, track, stereo, position, opus)))
 	}
 
+	fun writeChatLine(payload: ByteArray) {
+		writer?.write(ReplayFile.CHAT_LINE, currentTick, payload)
+	}
+
 	fun writeHighlight(colour: Int, description: String) {
 		writer?.write(ReplayFile.HIGHLIGHT, currentTick, encodeHighlight(colour, description))
 	}

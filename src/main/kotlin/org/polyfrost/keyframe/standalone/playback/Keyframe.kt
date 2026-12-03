@@ -40,8 +40,15 @@ import com.mojang.serialization.JsonOps
 //? if >=26.1 {
 import net.minecraft.client.multiplayer.chat.GuiMessage
 import net.minecraft.client.multiplayer.chat.GuiMessageSource
-//?} else
-/*import net.minecraft.client.GuiMessage*/
+import net.minecraft.client.multiplayer.chat.GuiMessageTag
+//?} else {
+/*import net.minecraft.client.GuiMessage
+*///?}
+import net.minecraft.client.multiplayer.chat.ChatListener
+import net.minecraft.network.chat.ChatType
+import net.minecraft.network.chat.PlayerChatMessage
+import org.polyfrost.keyframe.standalone.mixin.Mixin_ChatListener_Chat
+import java.time.Instant
 import net.minecraft.core.RegistryAccess
 import net.minecraft.core.registries.BuiltInRegistries
 import net.minecraft.network.chat.Component
@@ -179,6 +186,34 @@ object Keyframe : KeyframeCore() {
 			}
 		}
 		hud.chat.rescaleChat()
+	}
+
+	fun showSystemChat(message: Component, overlay: Boolean) {
+		val hud = Minecraft.getInstance().gui.hud
+		//? if >=26.1 {
+		hud.chat.addServerSystemMessage(message)
+		//?} else
+		/*if (overlay) hud.setOverlayMessage(message, false) else hud.chat.addMessage(message)*/
+	}
+
+	fun showOverlay(message: Component) = Minecraft.getInstance().gui.hud.setOverlayMessage(message, false)
+
+	fun showPlayerChat(listener: ChatListener, message: PlayerChatMessage, bound: ChatType.Bound) {
+		if (message.isFullyFiltered) return
+		val decorated = bound.decorate(message.decoratedContent())
+		val tag = (listener as Mixin_ChatListener_Chat).`keyframe$evaluateTrustLevel`(message, decorated, Instant.now()).createTag(message)
+		//? if >=26.1 {
+		Minecraft.getInstance().gui.hud.chat.addPlayerMessage(decorated, message.signature(), tag)
+		//?} else
+		/*Minecraft.getInstance().gui.hud.chat.addMessage(decorated, message.signature(), tag)*/
+	}
+
+	fun showDisguisedChat(message: Component, bound: ChatType.Bound) {
+		val decorated = bound.decorate(message)
+		//? if >=26.1 {
+		Minecraft.getInstance().gui.hud.chat.addPlayerMessage(decorated, null, GuiMessageTag.system())
+		//?} else
+		/*Minecraft.getInstance().gui.hud.chat.addMessage(decorated)*/
 	}
 
 	private fun chatOps(): DynamicOps<JsonElement> =

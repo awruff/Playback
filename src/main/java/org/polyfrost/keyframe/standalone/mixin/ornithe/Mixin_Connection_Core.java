@@ -20,9 +20,13 @@ abstract class Mixin_Connection_Core {
 	@Shadow
 	public abstract boolean isLocal();
 
-	@Inject(method = "channelRead0(Lio/netty/channel/ChannelHandlerContext;Lnet/minecraft/network/packet/Packet;)V", at = @At("HEAD"))
-	private void keyframe$tapLocal(ChannelHandlerContext ctx, Packet packet, CallbackInfo ci) {
-		if (isLocal()) PacketTap.local(packet);
+	// Taps at the handle call, after other mods' HEAD injections, so packets they cancel never reach the recording.
+	@Inject(
+		method = "channelRead0(Lio/netty/channel/ChannelHandlerContext;Lnet/minecraft/network/packet/Packet;)V",
+		at = @At(value = "INVOKE", target = "Lnet/minecraft/network/packet/Packet;handle(Lnet/minecraft/network/handler/PacketHandler;)V")
+	)
+	private void keyframe$tapHandled(ChannelHandlerContext ctx, Packet packet, CallbackInfo ci) {
+		PacketTap.handled(packet, isLocal());
 	}
 
 	@Inject(

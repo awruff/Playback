@@ -42,10 +42,17 @@ object InputGate {
 object PacketTap {
 	private val LOGGER = LoggerFactory.getLogger(Standalone.MOD_ID)
 
+	private var decoded: ByteArray? = null
+
 	@JvmStatic
 	fun frame(frame: ByteBuf) {
-		if (!Recorder.writing || !frame.isReadable) return
-		Recorder.tap(ByteArray(frame.readableBytes()).also { frame.getBytes(frame.readerIndex(), it) })
+		decoded = if (Recorder.writing && frame.isReadable) ByteArray(frame.readableBytes()).also { frame.getBytes(frame.readerIndex(), it) } else null
+	}
+
+	@JvmStatic
+	fun handled(packet: Packet<*>, local: Boolean) {
+		if (local) local(packet) else decoded?.let(Recorder::tap)
+		decoded = null
 	}
 
 	@JvmStatic

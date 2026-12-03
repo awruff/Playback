@@ -73,6 +73,8 @@ abstract class KeyframeCore {
 
 	protected open fun onChatHistory(payload: ByteArray) {}
 
+	protected open fun onChatLine(payload: ByteArray) {}
+
 	private var session: Session? = null
 
 	val active: Boolean
@@ -101,6 +103,9 @@ abstract class KeyframeCore {
 
 	val blocksChat: Boolean
 		get() = active && !replayingChat
+
+	val mutesChatEvents: Boolean
+		get() = session?.let { it.export == null } == true
 
 	val loaded: Boolean
 		get() = Minecraft.getInstance().let { it.level != null && it.gui.screen() !is LevelLoadingScreen } && levelReady
@@ -342,6 +347,7 @@ abstract class KeyframeCore {
 				ReplayFile.SCREEN_STATE -> ScreenReplay.onState(record)
 				ReplayFile.CHANNEL -> Channels.onRecord(record)
 				ReplayFile.CHAT_HISTORY -> onChatHistory(record.payload)
+				ReplayFile.CHAT_LINE -> onChatLine(record.payload)
 				ReplayFile.SESSION_BREAK -> crossBreak(session)
 			}
 		}

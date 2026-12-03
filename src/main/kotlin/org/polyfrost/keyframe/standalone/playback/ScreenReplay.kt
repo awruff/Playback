@@ -385,6 +385,9 @@ object ScreenReplay : ScreenReplayCore() {
 	private fun widgets(screen: Screen): List<GuiEventListener> =
 		flattened(screen.children()) { (it as? ContainerEventHandler)?.children().orEmpty() }
 
+	val typing: Boolean
+		get() = Minecraft.getInstance().gui.screen()?.let(::widgets).orEmpty().any { it is EditBox && it.isFocused }
+
 	fun sampleState(): ByteArray {
 		val mc = Minecraft.getInstance()
 		val screen = mc.gui.screen()

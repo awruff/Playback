@@ -16,7 +16,7 @@ import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
 abstract class Mixin_ChatGui_Replay {
 	@Inject(method = "addMessage(Lnet/minecraft/text/Text;IIZ)V", at = @At("HEAD"), cancellable = true)
 	private void keyframe$dropLiveChat(Text text, int id, int ticks, boolean refresh, CallbackInfo ci) {
-		if (!refresh && Keyframe.INSTANCE.getBlocksChat()) ci.cancel();
+		if (!refresh && !Keyframe.INSTANCE.acceptsChat(text, id)) ci.cancel();
 	}
 
 	@WrapWithCondition(method = "addMessage(Lnet/minecraft/text/Text;I)V", at = @At(value = "INVOKE", target = "Lorg/apache/logging/log4j/Logger;info(Ljava/lang/String;)V", remap = false))
