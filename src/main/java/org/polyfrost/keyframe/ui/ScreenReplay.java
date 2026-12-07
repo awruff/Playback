@@ -10,9 +10,11 @@ import net.minecraft.client.gui.Font;
 import net.minecraft.client.gui.GuiGraphicsExtractor;
 import net.minecraft.client.gui.navigation.ScreenRectangle;
 import net.minecraft.client.gui.screens.inventory.InventoryScreen;
-//? if >=26.3 {
+//? if >=26.3
 import net.minecraft.client.renderer.state.gui.GuiElementRenderState;
+//? if >=1.21.6 {
 import org.joml.Matrix3x2f;
+import org.joml.Vector2f;
 //?}
 //? if >=26.1 {
 import net.minecraft.client.renderer.state.gui.PanoramaRenderState;
@@ -219,9 +221,21 @@ public class ScreenReplay {
                     add(draws, parent, UiLayout.rect(0, pose, x0, y0, x1, y1), (g, s, n) -> {
                         Minecraft minecraft = Minecraft.getInstance();
                         if (minecraft.level != null && minecraft.level.getEntity(entityId) instanceof LivingEntity entity) {
+                            //? if >=1.21.6 {
                             push(g, s, n, pose);
+                            Matrix3x2f matrix = new Matrix3x2f(g.pose());
+                            GuiCompat.pop(g);
+                            Vector2f a = matrix.transformPosition(x0, y0, new Vector2f());
+                            Vector2f b = matrix.transformPosition(x1, y1, new Vector2f());
+                            float scale = (b.y - a.y) / (y1 - y0);
+                            float lookX = (a.x + b.x) / 2.0f + mouseX - (x0 + x1) / 2.0f;
+                            float lookY = (a.y + b.y) / 2.0f + mouseY - (y0 + y1) / 2.0f;
+                            InventoryScreen.extractEntityInInventoryFollowsMouse(g, Math.round(a.x), Math.round(a.y), Math.round(b.x), Math.round(b.y), Math.round(size * scale), offsetY, lookX, lookY, entity);
+                            //?} else {
+                            /*push(g, s, n, pose);
                             InventoryScreen.extractEntityInInventoryFollowsMouse(g, x0, y0, x1, y1, size, offsetY, mouseX, mouseY, entity);
                             GuiCompat.pop(g);
+                            *///?}
                         }
                     });
                 }

@@ -12,6 +12,8 @@ import org.lwjgl.opengl.GL11
 import org.lwjgl.opengl.GL30
 import org.polyfrost.keyframe.standalone.compat.*
 import org.polyfrost.keyframe.standalone.editor.Crop
+import org.polyfrost.keyframe.standalone.editor.Editor
+import org.polyfrost.keyframe.standalone.recording.Thumbnails
 
 object PreviewTexture {
 	private var texture: GpuTexture? = null
@@ -32,6 +34,8 @@ object PreviewTexture {
 	fun capture() {
 		val texture = texture ?: return
 		val source = Minecraft.getInstance().gameRenderer.mainRenderTarget().colorTexture ?: return
+		Thumbnails.offer(source)
+		if (Editor.frozen) return
 		val width = texture.getWidth(0)
 		val height = texture.getHeight(0)
 		if (source.getWidth(0) != width || source.getHeight(0) != height) return

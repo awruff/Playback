@@ -147,9 +147,7 @@ object Recorder {
 		LocalEvents.pollLoops()
 		currentTick++
 		if (pendingClips.isNotEmpty()) writeDueClips()
-		val target = writer
-		target?.let(::writeWindowSize)
-		Thumbnails.tick(currentTick) { if (writer === target) target?.write(ReplayFile.THUMBNAIL, currentTick, it) }
+		writer?.let(::writeWindowSize)
 	}
 
 	private fun writeWindowSize(writer: ReplayWriter) {

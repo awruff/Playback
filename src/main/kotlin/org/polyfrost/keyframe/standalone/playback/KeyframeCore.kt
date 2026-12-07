@@ -93,6 +93,9 @@ abstract class KeyframeCore {
 	val previewing: Boolean
 		get() = session?.preview == true
 
+	val file: Path?
+		get() = session?.file
+
 	val silentExport: Boolean
 		get() = session?.export?.audio == false
 

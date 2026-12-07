@@ -7,6 +7,8 @@ import org.polyfrost.keyframe.standalone.recording.ReplayFile
 import org.polyfrost.keyframe.standalone.recording.ReplayHeader
 import org.polyfrost.keyframe.standalone.recording.ReplayWriter
 import org.polyfrost.keyframe.standalone.recording.Thumbnail
+import org.polyfrost.keyframe.standalone.recording.thumbnailAt
+import org.polyfrost.keyframe.standalone.recording.thumbnailOrLatest
 import org.polyfrost.keyframe.standalone.recording.activityPeak
 import org.polyfrost.keyframe.standalone.recording.encodeClip
 import org.polyfrost.keyframe.standalone.recording.encodeHighlight
@@ -126,13 +128,19 @@ class TimelineTest {
 	}
 
 	@Test
-	fun thumbnailsPickTheLatestFrameAtOrBeforeATick() {
-		val thumbnails = listOf(Thumbnail(100, ByteArray(0)), Thumbnail(200, ByteArray(0)))
+	fun thumbnailsPickTheNearestFrameWithinASlot() {
+		val thumbnails = listOf(Thumbnail(100, ByteArray(0)), Thumbnail(200, ByteArray(0)), Thumbnail(437, ByteArray(0)))
 		assertEquals(100, thumbnailAt(thumbnails, 50)?.tick)
 		assertEquals(100, thumbnailAt(thumbnails, 150)?.tick)
 		assertEquals(200, thumbnailAt(thumbnails, 200)?.tick)
-		assertEquals(200, thumbnailAt(thumbnails, 900)?.tick)
+		assertEquals(437, thumbnailAt(thumbnails, 350)?.tick)
+		assertNull(thumbnailAt(thumbnails, 320))
+		assertNull(thumbnailAt(thumbnails, 900))
 		assertNull(thumbnailAt(emptyList(), 5))
+		assertEquals(200, thumbnailOrLatest(thumbnails, 320)?.tick)
+		assertEquals(437, thumbnailOrLatest(thumbnails, 900)?.tick)
+		assertEquals(100, thumbnailOrLatest(thumbnails, 0)?.tick)
+		assertNull(thumbnailOrLatest(emptyList(), 5))
 	}
 
 	@Test

@@ -133,7 +133,7 @@ internal fun scanRecording(path: Path, protocol: Int): RecordingInfo {
 		screens,
 		highlights,
 		true,
-		thumbnails.sortedBy { it.tick },
+		(thumbnails + readThumbnails(thumbnailFile(path))).sortedBy { it.tick },
 		tracks = tracks.toList(),
 		windowSize = windowSize,
 		entries = entries,

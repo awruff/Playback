@@ -31,6 +31,18 @@ class ReplayFileTest {
 	}
 
 	@Test
+	fun thumbnailSidecarRoundTripsAndIgnoresATornTail() {
+		val file = thumbnailFile(dir.resolve("a.pbrm"))
+		appendThumbnail(file, Thumbnail(100, byteArrayOf(1, 2, 3)))
+		appendThumbnail(file, Thumbnail(437, byteArrayOf(4)))
+		Files.write(file, byteArrayOf(0, 0, 2), java.nio.file.StandardOpenOption.APPEND)
+		val read = readThumbnails(file)
+		assertEquals(listOf(100, 437), read.map { it.tick })
+		assertContentEquals(byteArrayOf(1, 2, 3), read[0].jpeg)
+		assertEquals(emptyList(), readThumbnails(thumbnailFile(dir.resolve("missing.pbrm"))))
+	}
+
+	@Test
 	fun roundTrip() {
 		val path = write("round.pbrm") { writer ->
 			for (tick in 0 until 350) writer.write(tick % 9, tick, byteArrayOf(tick.toByte(), 7))

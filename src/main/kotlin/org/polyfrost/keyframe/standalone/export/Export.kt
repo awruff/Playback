@@ -392,7 +392,7 @@ object Export {
 		return if (tickRate != null && tickRate.runsNormally()) tickRate.nanosecondsPerTick() else MIN_NANOS_PER_TICK
 	}
 
-	private fun ready(): Boolean {
+	internal fun ready(): Boolean {
 		if (Minecraft.getInstance().level == null) return true
 		val levelRenderer = Minecraft.getInstance().levelRenderer
 		if (!levelRenderer.hasRenderedAllSections()) return false

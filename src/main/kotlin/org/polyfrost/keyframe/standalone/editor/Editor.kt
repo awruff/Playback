@@ -14,6 +14,7 @@ import net.minecraft.client.gui.screens.TitleScreen
 import org.polyfrost.keyframe.standalone.Standalone
 import org.polyfrost.keyframe.standalone.StandaloneConfig
 import org.polyfrost.keyframe.standalone.compat.*
+import org.polyfrost.keyframe.standalone.export.Export
 import org.polyfrost.keyframe.standalone.export.Ffmpeg
 import org.polyfrost.keyframe.standalone.export.PreviewTexture
 import org.polyfrost.keyframe.standalone.export.SizeTarget
@@ -28,7 +29,11 @@ import org.polyfrost.keyframe.standalone.recording.ReplayFile
 import org.polyfrost.keyframe.standalone.recording.ReplayReader
 import org.polyfrost.keyframe.standalone.recording.copyRecords
 import org.polyfrost.keyframe.standalone.recording.decodeClip
+import org.polyfrost.keyframe.standalone.recording.THUMBNAIL_TICKS
 import org.polyfrost.keyframe.standalone.recording.scanRecording
+import org.polyfrost.keyframe.standalone.recording.thumbnailAt
+import org.polyfrost.keyframe.standalone.recording.thumbnailFile
+import org.polyfrost.keyframe.standalone.recording.Thumbnails
 import org.polyfrost.oneconfig.api.hud.v1.HudManager
 import org.polyfrost.oneconfig.api.notifications.v1.Notifications
 import org.polyfrost.oneconfig.utils.v1.NetworkUtils
@@ -46,6 +51,8 @@ private const val MAX_SHUTTLE = 8
 private const val REVERSE_STEP_TICKS = TICKS_PER_SECOND / 2
 internal const val MAX_ZOOM = 64f
 private const val TITLE_TICKS = 3 * TICKS_PER_SECOND
+private const val SWEEP_DELAY_TICKS = 2 * TICKS_PER_SECOND
+private const val STUCK_TICKS = 10 * TICKS_PER_SECOND
 
 data class ContextMenu(val x: Float, val y: Float, val clip: Int?, val title: Int?, val time: Int)
 
@@ -74,6 +81,13 @@ object Editor {
 	private var scrubbing = false
 	private var clipboard: TimelineClip? = null
 	private var playingIndex = -1
+	private var detour: Pair<Path, Int>? = null
+	private var detourTicks = 0
+	private var quietTicks = 0
+	private val unreachable = HashSet<Pair<Path, Int>>()
+
+	var frozen = false
+		private set
 
 	var project by mutableStateOf(Project())
 		private set
@@ -191,6 +205,8 @@ object Editor {
 		menu = null
 		pendingFile = null
 		previewFile = null
+		detour = null
+		frozen = false
 		PreviewTexture.close()
 		HudManager.viewport = null
 		StandaloneConfig.save()
@@ -201,8 +217,8 @@ object Editor {
 		if (away) return comeBack()
 		exportProblem = formatProblem(StandaloneConfig.encoder, StandaloneConfig.container, StandaloneConfig.colorFormat, StandaloneConfig.sizeTarget != SizeTarget.BEST)
 		update()
-		waiting = pendingFile != null || (Keyframe.previewing && !Keyframe.settled && !scrubbing)
-		live = Keyframe.previewing
+		waiting = !frozen && (pendingFile != null || (Keyframe.previewing && !Keyframe.settled && !scrubbing))
+		live = Keyframe.previewing || frozen
 	}
 
 	private fun comeBack() {
@@ -223,16 +239,58 @@ object Editor {
 		}
 		if (!Keyframe.previewing) return
 		if (Keyframe.loaded && mc.gui.screen() !is EditorScreen) mc.gui.setScreen(EditorScreen())
+		if (playing || reversing || scrubbing) {
+			quietTicks = 0
+			if (detour != null) return leaveDetour()
+		}
 		Keyframe.playing = playing && !scrubbing
 		Keyframe.speed = speed
 		Keyframe.clipSpeed = clips.getOrNull(playingIndex)?.speed ?: 1f
 		Voice.volumes = clips.getOrNull(playingIndex)?.volumes.orEmpty()
 		if (!Keyframe.settled) return
+		if (detour == null) frozen = false
 		when {
 			scrubbing -> followScrub()
 			reversing -> stepBack()
 			playing -> follow()
+			else -> sweep()
 		}
+	}
+
+	// When the editor is idle, the preview steps through each part of the timeline that has no thumbnail yet. The
+	// preview pane keeps showing the playhead frame during this, and playing or scrubbing brings the preview back right away.
+	private fun sweep() {
+		if (quietTicks < SWEEP_DELAY_TICKS) return run { quietTicks++ }
+		if (!Thumbnails.working) return
+		val next = nextMissing() ?: return run { if (detour != null) leaveDetour() }
+		if (next == detour) {
+			if (++detourTicks > STUCK_TICKS) unreachable += next
+			return
+		}
+		if (detour == null && !Export.ready()) return
+		detour = next
+		detourTicks = 0
+		frozen = true
+		show(next.first, next.second)
+	}
+
+	private fun nextMissing(): Pair<Path, Int>? {
+		val here = Keyframe.tick
+		return clips.flatMap { clip ->
+			val info = info(clip) ?: return@flatMap emptyList()
+			val thumbnails = Thumbnails.of(info)
+			(clip.start until clip.end step THUMBNAIL_TICKS)
+				.map { minOf(it + THUMBNAIL_TICKS / 2, clip.end - 1) }
+				.filter { thumbnailAt(thumbnails, it) == null }
+				.map { info.path to it }
+		}.filter { it !in unreachable }.minWithOrNull(compareBy({ it.first != previewFile }, { it.second < here }, { it.second }))
+	}
+
+	private fun leaveDetour() {
+		detour = null
+		val (index, file, tick) = target() ?: return release()
+		playingIndex = index
+		show(file, tick)
 	}
 
 	private fun stepBack() {
@@ -338,9 +396,16 @@ object Editor {
 
 	fun seek(time: Int) {
 		scrubbing = false
+		detour = null
+		frozen = false
+		quietTicks = 0
 		movePlayhead(time)
 		val (index, file, tick) = target() ?: return release()
 		playingIndex = index
+		show(file, tick)
+	}
+
+	private fun show(file: Path, tick: Int) {
 		if (Keyframe.previewing && previewFile == file && Keyframe.moveTo(tick)) return
 		pendingFile = file
 		pendingTick = tick
@@ -599,7 +664,10 @@ object Editor {
 		}
 		val keepFile = keepsFile(info)
 		try {
-			if (keepFile) removeClip(info.path, info.clip!!) else Files.deleteIfExists(info.path)
+			if (keepFile) removeClip(info.path, info.clip!!) else {
+				Files.deleteIfExists(info.path)
+				Files.deleteIfExists(thumbnailFile(info.path))
+			}
 		} catch (e: IOException) {
 			LOGGER.warn("Could not delete {}", info.path, e)
 			Notifications.error("Keyframe", "Could not delete ${label(info)}: ${e.message}")
@@ -610,6 +678,7 @@ object Editor {
 		starred -= info.key
 		if (keepFile) return
 		scans.remove(info.path)
+		Thumbnails.forget(info.path)
 		history.forget(info.fileName)
 		if (clipboard?.file == info.fileName) clipboard = null
 		selected = null

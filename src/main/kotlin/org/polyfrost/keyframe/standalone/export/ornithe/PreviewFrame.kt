@@ -33,7 +33,7 @@ object PreviewFrame {
 
 	fun draw() {
 		val area = PreviewTexture.bounds ?: return
-		if (!Keyframe.previewing) return
+		if (!Keyframe.previewing && !Editor.frozen) return
 		val view = PreviewTexture.target() ?: return
 		val mc = Minecraft.getInstance()
 		val left = (area.left * mc.width).toDouble()

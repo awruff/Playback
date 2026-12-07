@@ -66,6 +66,8 @@ import org.polyfrost.compose.render.PolyBitmap
 import org.polyfrost.keyframe.standalone.compat.*
 import org.polyfrost.keyframe.standalone.recording.RecordingInfo
 import org.polyfrost.keyframe.standalone.recording.Thumbnail
+import org.polyfrost.keyframe.standalone.recording.Thumbnails
+import org.polyfrost.keyframe.standalone.recording.thumbnailOrLatest
 import org.polyfrost.keyframe.standalone.recording.activityPeak
 import org.polyfrost.oneconfig.api.ui.v1.ExperimentalOneConfigUiApi
 import org.polyfrost.oneconfig.api.ui.v1.theme.OneConfigTheme
@@ -184,12 +186,6 @@ private object ThumbnailImages {
 		if (thumbnail in images) return images[thumbnail]
 		return PolyBitmap.decode(thumbnail.jpeg)?.asComposeImageBitmap().also { images[thumbnail] = it }
 	}
-}
-
-internal fun thumbnailAt(thumbnails: List<Thumbnail>, tick: Int): Thumbnail? {
-	if (thumbnails.isEmpty()) return null
-	val found = thumbnails.binarySearchBy(tick) { it.tick }
-	return thumbnails[if (found >= 0) found else maxOf(-found - 2, 0)]
 }
 
 @Composable
@@ -543,7 +539,7 @@ private fun DrawScope.drawClip(
 		drawOutline(outline, background.copy(alpha = background.alpha * alpha))
 		clipPath(Path().apply { addOutline(outline) }) {
 			val info = Editor.info(clip)
-			val thumbnails = info?.thumbnails.orEmpty()
+			val thumbnails = info?.let(Thumbnails::of).orEmpty()
 			if (thumbnails.isNotEmpty()) {
 				drawThumbnails(thumbnails, clip, layout, width, height, alpha, (visible.start - left)..(visible.endInclusive - left))
 			}
@@ -574,7 +570,7 @@ private fun DrawScope.drawThumbnails(
 	var x = maxOf(0f, (visible.start / wide).toInt() * wide)
 	while (x < minOf(width, visible.endInclusive)) {
 		val tick = clip.sourceTick(((x + wide / 2) / layout.pixelsPerTick).toInt())
-		val image = thumbnailAt(thumbnails, tick)?.let { ThumbnailImages[it] }
+		val image = thumbnailOrLatest(thumbnails, tick)?.let { ThumbnailImages[it] }
 		if (image != null) {
 			drawImage(
 				image,

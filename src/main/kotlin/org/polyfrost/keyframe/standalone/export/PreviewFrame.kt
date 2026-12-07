@@ -22,7 +22,7 @@ object PreviewFrame {
 
 	fun draw(graphics: GuiGraphicsExtractor) {
 		val area = PreviewTexture.bounds ?: return
-		if (!Keyframe.previewing) return
+		if (!Keyframe.previewing && !Editor.frozen) return
 		val view = PreviewTexture.target() ?: return
 		val mc = Minecraft.getInstance()
 		val window = mc.window
