@@ -1,6 +1,6 @@
 package org.polyfrost.keyframe.mixin;
 
-//? if <1.21.6 {
+//? if <1.21.11 {
 /*import net.minecraft.client.gui.Font;
 import net.minecraft.client.renderer.MultiBufferSource;
 import net.minecraft.network.chat.Component;

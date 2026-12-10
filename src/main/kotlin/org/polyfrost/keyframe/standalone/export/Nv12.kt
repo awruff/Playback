@@ -1,6 +1,6 @@
 package org.polyfrost.keyframe.standalone.export
 
-//? if >=1.21.8 {
+//? if >=1.21.11 {
 import com.mojang.renderpearl.api.buffers.GpuBuffer
 import com.mojang.renderpearl.api.textures.GpuTexture
 //?}

@@ -1,6 +1,6 @@
 package org.polyfrost.keyframe.standalone.mixin;
 
-//? if >=1.21.8 {
+//? if >=1.21.11 {
 import net.minecraft.client.renderer.chunk.SectionRenderDispatcher;
 import org.polyfrost.keyframe.standalone.export.Export;
 import org.spongepowered.asm.mixin.Mixin;

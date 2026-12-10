@@ -10,7 +10,7 @@ import org.spongepowered.asm.mixin.Mixin;
 @Mixin(AbstractSelectionList.class)
 public abstract class MixinAbstractSelectionList {
 
-    //? if >=1.21.10 {
+    //? if >=1.21.11 {
     @WrapMethod(method = "extractItem")
     private void keyframe$captureEntryGroup(GuiGraphicsExtractor graphics, int mouseX, int mouseY, float partialTick, AbstractSelectionList.Entry<?> entry, Operation<Void> original) {
         ScreenCapture.group(ScreenCapture.active(graphics), graphics, entry.getX(), entry.getY(), entry.getX() + entry.getWidth(), entry.getY() + entry.getHeight(),

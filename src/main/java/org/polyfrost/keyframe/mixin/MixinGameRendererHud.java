@@ -13,7 +13,7 @@ import org.spongepowered.asm.mixin.Mixin;
 import org.spongepowered.asm.mixin.injection.At;
 import org.spongepowered.asm.mixin.injection.Inject;
 import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
-//? if >=1.21.2 {
+//? if >=1.21.11 {
 import net.minecraft.client.gui.components.toasts.ToastManager;
 //?} else
 //import net.minecraft.client.gui.components.toasts.ToastComponent;
@@ -34,7 +34,7 @@ public abstract class MixinGameRendererHud {
     //? if >=26.1 {
     @WrapOperation(method = "extractGui", at = @At(value = "INVOKE", target = "Lnet/minecraft/client/gui/components/toasts/ToastManager;extractRenderState(Lnet/minecraft/client/gui/GuiGraphicsExtractor;)V"))
     private void keyframe$captureToasts(ToastManager toasts, GuiGraphicsExtractor graphics, Operation<Void> original) {
-    //?} elif >=1.21.2 {
+    //?} elif >=1.21.11 {
     /^@WrapOperation(method = "extractRenderState", at = @At(value = "INVOKE", target = "Lnet/minecraft/client/gui/components/toasts/ToastManager;render(Lnet/minecraft/client/gui/GuiGraphicsExtractor;)V"))
     private void keyframe$captureToasts(ToastManager toasts, GuiGraphicsExtractor graphics, Operation<Void> original) {
     ^///?} else {
@@ -46,7 +46,7 @@ public abstract class MixinGameRendererHud {
         }
     }
 
-    //? if >=1.21.10 {
+    //? if >=1.21.11 {
     //? if >=26.1 {
     @WrapOperation(method = "extractGui", at = @At(value = "INVOKE", target = "Lnet/minecraft/client/gui/Gui;extractDebugOverlay(Lnet/minecraft/client/gui/GuiGraphicsExtractor;)V"))
     //?} else
@@ -68,7 +68,7 @@ public abstract class MixinGameRendererHud {
     }
     //?}
 
-    //? if <1.21.2 {
+    //? if <1.21.11 {
     /^@WrapOperation(method = "extractRenderState", at = @At(value = "INVOKE", target = "Lnet/minecraft/client/renderer/GameRenderer;renderConfusionOverlay(Lnet/minecraft/client/gui/GuiGraphicsExtractor;F)V"))
     private void keyframe$captureConfusion(GameRenderer renderer, GuiGraphicsExtractor graphics, float strength, Operation<Void> original) {
         if (!ScreenReplay.hidesHud()) {

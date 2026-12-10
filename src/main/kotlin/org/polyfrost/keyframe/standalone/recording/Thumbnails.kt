@@ -4,7 +4,7 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.setValue
 import com.mojang.blaze3d.systems.RenderSystem
-//? if >=1.21.8 {
+//? if >=1.21.11 {
 import com.mojang.renderpearl.api.buffers.GpuBuffer
 import com.mojang.renderpearl.api.commands.GpuFence
 import com.mojang.renderpearl.api.textures.GpuTexture
@@ -53,7 +53,7 @@ internal fun decodeThumbnail(payload: ByteArray): Thumbnail? {
 }
 
 internal fun thumbnailSize(width: Int, height: Int): Pair<Int, Int> =
-	minOf(MAX_THUMBNAIL_WIDTH, maxOf(1, width * THUMBNAIL_HEIGHT / maxOf(height, 1))) to THUMBNAIL_HEIGHT
+	(width * THUMBNAIL_HEIGHT / maxOf(height, 1)).coerceIn(1, MAX_THUMBNAIL_WIDTH) to THUMBNAIL_HEIGHT
 
 internal fun downscale(pixels: ByteBuffer, width: Int, height: Int, outWidth: Int, outHeight: Int): IntArray {
 	val out = IntArray(outWidth * outHeight)
@@ -116,11 +116,9 @@ internal fun thumbnailOrLatest(thumbnails: List<Thumbnail>, tick: Int): Thumbnai
 	return thumbnailAt(thumbnails, tick) ?: thumbnails[maxOf(-thumbnails.binarySearchBy(tick) { it.tick } - 2, 0)]
 }
 
-// Thumbnails come from the editor preview, which already renders the replay, so recording never reads frames back.
 object Thumbnails {
 	private class Pending(val fence: GpuFence, val file: Path, val tick: Int)
 
-	// Shrinks the frame to the sample grid on the GPU before reading it back, so the copy stays a few hundred KB at any resolution.
 	private class Grid(val width: Int, val height: Int) {
 		val texture = GL11.glGenTextures()
 		val read = GL30.glGenFramebuffers()

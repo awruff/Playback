@@ -33,7 +33,7 @@ import net.minecraft.client.player.AbstractClientPlayer;
 import net.minecraft.core.RegistryAccess;
 //? if >=26.3
 import net.minecraft.client.player.ItemActivation;
-//? if >=1.21.2
+//? if >=1.21.11
 import net.minecraft.core.component.DataComponents;
 import net.minecraft.network.RegistryFriendlyByteBuf;
 import net.minecraft.network.codec.StreamCodec;
@@ -164,7 +164,7 @@ public class Keyframe implements ClientModInitializer {
         if (inPortal && portalIntensity == 0.0f) {
             Minecraft.getInstance().getSoundManager().play(SimpleSoundInstance.forLocalAmbience(SoundEvents.PORTAL_TRIGGER, player.getRandom().nextFloat() * 0.4f + 0.8f, 0.25f));
         }
-        //? if >=1.21.8 {
+        //? if >=1.21.11 {
         float step = inPortal ? 0.0125f : portalIntensity > 0.0f ? -0.05f : 0.0f;
         //?} else {
         /*boolean confused = player.hasEffect(MobEffects.CONFUSION) && !player.getEffect(MobEffects.CONFUSION).endsWithin(60);
@@ -226,7 +226,7 @@ public class Keyframe implements ClientModInitializer {
     public static void activateTotem(AbstractClientPlayer player) {
         ItemStack totem = new ItemStack(Items.TOTEM_OF_UNDYING);
         for (InteractionHand hand : InteractionHand.values()) {
-            //? if >=1.21.2 {
+            //? if >=1.21.11 {
             if (player.getItemInHand(hand).has(DataComponents.DEATH_PROTECTION)) {
             //?} else {
             /*if (player.getItemInHand(hand).is(Items.TOTEM_OF_UNDYING)) {

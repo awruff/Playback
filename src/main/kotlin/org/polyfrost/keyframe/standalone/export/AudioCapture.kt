@@ -90,7 +90,7 @@ object AudioCapture {
 		runCatching { Minecraft.getInstance().level?.entitiesForRendering()?.firstOrNull { it.uuid == id }?.eyePosition }.getOrNull()?.let { doubleArrayOf(it.x, it.y, it.z) }
 
 	fun voiceGain(): Float =
-		//? if >=1.21.10 {
+		//? if >=1.21.11 {
 		Minecraft.getInstance().options.getFinalSoundSourceVolume(SoundSource.VOICE)
 		//?} else {
 		/*Minecraft.getInstance().options.getSoundSourceVolume(SoundSource.VOICE)

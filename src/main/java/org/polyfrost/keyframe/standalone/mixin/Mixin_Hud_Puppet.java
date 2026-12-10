@@ -22,7 +22,7 @@ abstract class Mixin_Hud_Puppet {
 	private long healthBlinkTime;
 
 	@ModifyExpressionValue(
-		//? if >=1.21.10 {
+		//? if >=1.21.11 {
 		method = {"extractPlayerHealth", "extractAirBubbles", "extractFood"},
 		//?} else
 		/*method = {"extractPlayerHealth", "extractFood"},*/

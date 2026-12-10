@@ -187,13 +187,11 @@ class EditorScreen : ComposeScreen(RenderMode.ON_DEMAND) {
 
 	//? if >=1.21.1 {
 	override fun extractBackground(ctx: GuiGraphicsExtractor, mouseX: Int, mouseY: Int, tickDelta: Float) {
-		//? if <1.21.8 {
+		//? if <1.21.11 {
 		/*ctx.flush()
 		PreviewTexture.capture()
 		*///?}
 		super.extractBackground(ctx, mouseX, mouseY, tickDelta)
-		//? if >=1.21.8 <1.21.11
-		/*ctx.blurBeforeThisStratum()*/
 		ctx.fill(0, 0, width, height, backdrop.toArgb())
 		PreviewFrame.draw(ctx)
 	}

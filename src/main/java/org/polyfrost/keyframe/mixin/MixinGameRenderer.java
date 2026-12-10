@@ -29,7 +29,7 @@ public abstract class MixinGameRenderer {
     @Final
     Minecraft minecraft;
 
-    //? if >=1.21.2 && <26.1 {
+    //? if >=1.21.11 && <26.1 {
     /*@ModifyExpressionValue(method = "renderLevel", at = @At(value = "INVOKE", target = "Lnet/minecraft/client/renderer/GameRenderer;getFov(Lnet/minecraft/client/Camera;FZ)F", ordinal = 0))
     private float keyframe$spectatedFov(float fov) {
         boolean firstPerson = this.minecraft.options.getCameraType().isFirstPerson();
@@ -37,7 +37,7 @@ public abstract class MixinGameRenderer {
     }
     *///?}
 
-    //? if <1.21.2 {
+    //? if <1.21.11 {
     /*@ModifyExpressionValue(method = "renderLevel", at = @At(value = "INVOKE", target = "Lnet/minecraft/client/renderer/GameRenderer;getFov(Lnet/minecraft/client/Camera;FZ)D", ordinal = 0))
     private double keyframe$spectatedFov(double fov) {
         boolean firstPerson = this.minecraft.options.getCameraType().isFirstPerson();
@@ -69,7 +69,7 @@ public abstract class MixinGameRenderer {
     }
     *///?}
 
-    //? if >=1.21.8 && <26.3 {
+    //? if >=1.21.11 && <26.3 {
     /*@ModifyExpressionValue(method = "tick", at = @At(value = "FIELD", target = "Lnet/minecraft/client/player/LocalPlayer;portalEffectIntensity:F"))
     private float keyframe$tickPortalIntensity(float original) {
         return Keyframe.spectated() != null ? Keyframe.portalIntensity() : original;
@@ -93,7 +93,7 @@ public abstract class MixinGameRenderer {
     }
     *///?}
 
-    //? if <1.21.8 {
+    //? if <1.21.11 {
     /*@ModifyExpressionValue(method = {"extractRenderState", "renderLevel"}, at = @At(value = "FIELD", target = "Lnet/minecraft/client/player/LocalPlayer;oSpinningEffectIntensity:F"))
     private float keyframe$oSpinningIntensity(float original) {
         return Keyframe.spectated() != null ? Keyframe.oPortalIntensity() : original;

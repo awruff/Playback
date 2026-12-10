@@ -27,7 +27,6 @@ abstract class Mixin_Minecraft_Puppet {
 		boolean was = minecraft.isPaused();
 		boolean now = pause || Puppet.INSTANCE.getPaused();
 		original.call(minecraft, now);
-		// Vanilla only resumes sounds when the screen closes, and the editor screen stays open
 		if (was && !now && Keyframe.INSTANCE.getActive()) minecraft.getSoundManager().resume();
 	}
 }

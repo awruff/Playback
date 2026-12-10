@@ -151,17 +151,16 @@ kotlin {
 val addonMixins = if (isOrnithe) {
     rootProject.fileTree("src/main/java/org/polyfrost/keyframe/mixin/ornithe").map { "ornithe.${it.nameWithoutExtension}" }.sorted()
 } else buildList {
-    addAll(listOf("MixinAbstractSelectionList", "MixinAbstractWidget", "MixinCamera", "MixinClientPacketListener", "MixinGameRenderer", "MixinGuiGraphicsExtractor", "MixinHud", "MixinInventoryScreen",
+    addAll(listOf("MixinAbstractSelectionList", "MixinAbstractWidget", "MixinCamera", "MixinClientPacketListener", "MixinGameRenderer", "MixinGnetumElement", "MixinGuiGraphicsExtractor", "MixinHud", "MixinInventoryScreen",
         "MixinMinecraft", "MixinPanorama", "MixinPauseScreen", "MixinPlayer", "MixinSoundManager"))
     addAll(listOf("AsyncReplaySaverAccessor", "MixinFlashback", "MixinRecorder", "MixinReplayGamePacketHandler", "MixinReplayPlayer", "MixinReplayServer").map { "flashback.$it" })
-    if (sc.current.parsed < "1.21.6") addAll(listOf("MixinFont", "MixinHudRenderCallback", "MixinLayeredDraw"))
+    if (sc.current.parsed < "1.21.11") addAll(listOf("MixinFont", "MixinHudRenderCallback", "MixinLayeredDraw"))
     if (sc.current.parsed >= "26.1") add("flashback.MixinSaveableFramebuffer")
     if (sc.current.parsed >= "26.2") add("MixinGui")
     if (sc.current.parsed >= "26.3") addAll(listOf("MixinLevelExtractor", "MixinGuiRenderState", "MixinDynamicTexture", "MixinLayerOp", "MixinBlazeRendererKt"))
-    if (sc.current.parsed >= "1.21.6") add("MixinHudRootLayer")
+    if (sc.current.parsed >= "1.21.11") addAll(listOf("MixinHudRootLayer", "MixinRenderingTextCollector"))
+    if (sc.current.parsed >= "1.21.11" && sc.current.parsed < "26.1") addAll(listOf("MixinVanillaHudCapture", "MixinVanillaHudDraws", "flashback.MixinLatticeDropdownEntry"))
     if (sc.current.parsed < "26.2") add("MixinGameRendererHud")
-    if (sc.current.parsed >= "1.21.11") add("MixinRenderingTextCollector")
-    if (sc.current.parsed >= "1.21.10" && sc.current.parsed < "26.1") add("flashback.MixinLatticeDropdownEntry")
     sort()
 }
 
@@ -170,9 +169,9 @@ val skippedStandaloneMixins = buildList {
     else addAll(listOf("Mixin_SDLEventHandler_Core", "Mixin_SwingState_Puppet"))
     if (sc.current.parsed >= "26.1") add("Mixin_GameRenderer_Puppet")
     if (sc.current.parsed >= "26.2") add("Mixin_GlBuffer_Export")
-    if (sc.current.parsed >= "1.21.10") add("Mixin_DebugScreenOverlay_Export")
+    if (sc.current.parsed >= "1.21.11") add("Mixin_DebugScreenOverlay_Export")
     else addAll(listOf("Mixin_ClientAvatarState_Puppet", "Mixin_LocalPlayer_Spinning"))
-    if (sc.current.parsed >= "1.21.8") add("Mixin_MobEffectInstance_Puppet")
+    if (sc.current.parsed >= "1.21.11") add("Mixin_MobEffectInstance_Puppet")
     else addAll(listOf(
         "Mixin_GlBuffer_Export",
         "Mixin_Graphics_Blit",

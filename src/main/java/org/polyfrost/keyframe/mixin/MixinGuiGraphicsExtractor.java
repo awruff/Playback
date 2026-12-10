@@ -17,15 +17,13 @@ import org.spongepowered.asm.mixin.Mixin;
 import org.spongepowered.asm.mixin.injection.At;
 import org.spongepowered.asm.mixin.injection.Inject;
 import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
-//? if >=1.21.6 {
+//? if >=1.21.11 {
 import com.mojang.renderpearl.api.pipeline.RenderPipeline;
 import net.minecraft.client.gui.render.TextureSetup;
 import net.minecraft.client.renderer.RenderPipelines;
 import net.minecraft.util.FormattedCharSequence;
 //?} else
 //import net.minecraft.client.renderer.RenderType;
-//? if 1.21.4
-//import java.util.function.Function;
 //? if 1.21.1
 //import com.mojang.blaze3d.systems.RenderSystem;
 //? if >=26.1
@@ -36,33 +34,45 @@ import java.util.List;
 @Mixin(GuiGraphicsExtractor.class)
 public abstract class MixinGuiGraphicsExtractor {
 
-    //? if >=1.21.6 {
-    @Inject(method = "innerFill", at = @At("HEAD"))
+    //? if >=1.21.11 {
+    @Inject(method = "innerFill", at = @At("HEAD"), cancellable = true)
     private void keyframe$fill(RenderPipeline pipeline, TextureSetup textureSetup, int x0, int y0, int x1, int y1, int color1, @Nullable Integer color2, CallbackInfo ci) {
         if (ScreenCapture.active((GuiGraphicsExtractor) (Object) this) && textureSetup == TextureSetup.noTexture()) {
             int kind = pipeline == RenderPipelines.GUI_INVERT ? 1 : pipeline == RenderPipelines.GUI_TEXT_HIGHLIGHT ? 2 : 0;
             ScreenCapture.fill(GuiCompat.pose((GuiGraphicsExtractor) (Object) this), kind, x0, y0, x1, y1, color1, color2 != null ? color2 : color1);
         }
+        if (ScreenCapture.dryRun) {
+            ci.cancel();
+        }
     }
 
-    @Inject(method = "innerBlit(Lcom/mojang/renderpearl/api/pipeline/RenderPipeline;Lnet/minecraft/resources/Identifier;IIIIFFFFI)V", at = @At("HEAD"))
+    @Inject(method = "innerBlit(Lcom/mojang/renderpearl/api/pipeline/RenderPipeline;Lnet/minecraft/resources/Identifier;IIIIFFFFI)V", at = @At("HEAD"), cancellable = true)
     private void keyframe$blit(RenderPipeline pipeline, Identifier location, int x0, int x1, int y0, int y1, float u0, float u1, float v0, float v1, int color, CallbackInfo ci) {
         if (ScreenCapture.active((GuiGraphicsExtractor) (Object) this)) {
             ScreenCapture.blit(GuiCompat.pose((GuiGraphicsExtractor) (Object) this), GuiCompat.blitKind(pipeline), location, x0, x1, y0, y1, u0, u1, v0, v1, color);
         }
+        if (ScreenCapture.dryRun) {
+            ci.cancel();
+        }
     }
 
-    @Inject(method = "text(Lnet/minecraft/client/gui/Font;Lnet/minecraft/util/FormattedCharSequence;IIIZ)V", at = @At("HEAD"))
+    @Inject(method = "text(Lnet/minecraft/client/gui/Font;Lnet/minecraft/util/FormattedCharSequence;IIIZ)V", at = @At("HEAD"), cancellable = true)
     private void keyframe$text(Font font, FormattedCharSequence text, int x, int y, int color, boolean shadow, CallbackInfo ci) {
         if (ScreenCapture.active((GuiGraphicsExtractor) (Object) this)) {
             ScreenCapture.text(GuiCompat.pose((GuiGraphicsExtractor) (Object) this), text, x, y, color, shadow);
         }
+        if (ScreenCapture.dryRun) {
+            ci.cancel();
+        }
     }
 
-    @Inject(method = "item(Lnet/minecraft/world/entity/LivingEntity;Lnet/minecraft/world/level/Level;Lnet/minecraft/world/item/ItemStack;III)V", at = @At("HEAD"))
+    @Inject(method = "item(Lnet/minecraft/world/entity/LivingEntity;Lnet/minecraft/world/level/Level;Lnet/minecraft/world/item/ItemStack;III)V", at = @At("HEAD"), cancellable = true)
     private void keyframe$item(@Nullable LivingEntity owner, @Nullable Level level, ItemStack stack, int x, int y, int seed, CallbackInfo ci) {
         if (ScreenCapture.active((GuiGraphicsExtractor) (Object) this) && !stack.isEmpty()) {
             ScreenCapture.item(GuiCompat.pose((GuiGraphicsExtractor) (Object) this), stack, x, y);
+        }
+        if (ScreenCapture.dryRun) {
+            ci.cancel();
         }
     }
 
@@ -157,15 +167,6 @@ public abstract class MixinGuiGraphicsExtractor {
     }
     *///?}
 
-    //? if 1.21.4 {
-    /*@Inject(method = "innerBlit(Ljava/util/function/Function;Lnet/minecraft/resources/Identifier;IIIIFFFFI)V", at = @At("HEAD"))
-    private void keyframe$blit(Function<Identifier, RenderType> type, Identifier texture, int x0, int x1, int y0, int y1, float u0, float u1, float v0, float v1, int color, CallbackInfo ci) {
-        if (ScreenCapture.active()) {
-            ScreenCapture.blit(GuiCompat.pose((GuiGraphicsExtractor) (Object) this), GuiCompat.blitKind(type, texture), texture, x0, x1, y0, y1, u0, u1, v0, v1, color);
-        }
-    }
-    *///?}
-
     //? if >=26.1 {
     @Inject(method = "blitTiledSprite", at = @At("HEAD"))
     private void keyframe$tiledBlit(RenderPipeline pipeline, TextureAtlasSprite sprite, int x, int y, int width, int height, int textureX, int textureY, int tileWidth, int tileHeight, int spriteWidth, int spriteHeight, int color, CallbackInfo ci) {
@@ -197,13 +198,8 @@ public abstract class MixinGuiGraphicsExtractor {
     private void keyframe$captureTooltipGroup(Font font, List<ClientTooltipComponent> lines, int x, int y, ClientTooltipPositioner positioner, @Nullable Identifier style, Operation<Void> original) {
         this.keyframe$tooltipGroup(() -> original.call(font, lines, x, y, positioner, style));
     }
-    *///?} elif >=1.21.6 {
+    *///?} elif >=1.21.11 {
     /*@WrapMethod(method = "renderTooltip(Lnet/minecraft/client/gui/Font;Ljava/util/List;IILnet/minecraft/client/gui/screens/inventory/tooltip/ClientTooltipPositioner;Lnet/minecraft/resources/Identifier;)V")
-    private void keyframe$captureTooltipGroup(Font font, List<ClientTooltipComponent> lines, int x, int y, ClientTooltipPositioner positioner, @Nullable Identifier style, Operation<Void> original) {
-        this.keyframe$tooltipGroup(() -> original.call(font, lines, x, y, positioner, style));
-    }
-    *///?} elif 1.21.4 {
-    /*@WrapMethod(method = "renderTooltipInternal")
     private void keyframe$captureTooltipGroup(Font font, List<ClientTooltipComponent> lines, int x, int y, ClientTooltipPositioner positioner, @Nullable Identifier style, Operation<Void> original) {
         this.keyframe$tooltipGroup(() -> original.call(font, lines, x, y, positioner, style));
     }

@@ -12,7 +12,7 @@ import net.minecraft.client.gui.navigation.ScreenRectangle;
 import net.minecraft.client.gui.screens.inventory.InventoryScreen;
 //? if >=26.3
 import net.minecraft.client.renderer.state.gui.GuiElementRenderState;
-//? if >=1.21.6 {
+//? if >=1.21.11 {
 import org.joml.Matrix3x2f;
 import org.joml.Vector2f;
 //?}
@@ -181,7 +181,7 @@ public class ScreenReplay {
                     int y0 = buf.readShort();
                     int x1 = buf.readShort();
                     int y1 = buf.readShort();
-                    //? if >=1.21.6 {
+                    //? if >=1.21.11 {
                     float[] clip = pose;
                     //?} else
                     //float[] clip = ScreenCapture.IDENTITY;
@@ -221,7 +221,7 @@ public class ScreenReplay {
                     add(draws, parent, UiLayout.rect(0, pose, x0, y0, x1, y1), (g, s, n) -> {
                         Minecraft minecraft = Minecraft.getInstance();
                         if (minecraft.level != null && minecraft.level.getEntity(entityId) instanceof LivingEntity entity) {
-                            //? if >=1.21.6 {
+                            //? if >=1.21.11 {
                             push(g, s, n, pose);
                             Matrix3x2f matrix = new Matrix3x2f(g.pose());
                             GuiCompat.pop(g);
@@ -305,7 +305,7 @@ public class ScreenReplay {
         if (cubeMap == null) {
             cubeMap = new CubeMap(Identifier.withDefaultNamespace("textures/gui/title/background/panorama"));
         }
-        //? if >=1.21.6 {
+        //? if >=1.21.11 {
         cubeMap.render(Minecraft.getInstance(), 10.0f, spin);
         //?} else {
         /^graphics.flush();

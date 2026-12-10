@@ -14,7 +14,7 @@ import net.minecraft.client.gui.screens.Screen;
 import net.minecraft.client.renderer.GameRenderer;
 *///?}
 import net.minecraft.client.gui.GuiGraphicsExtractor;
-//? if >=1.21.4 {
+//? if >=1.21.11 {
 import net.minecraft.client.gui.components.toasts.ToastManager;
 //?} else
 /*import net.minecraft.client.gui.components.toasts.ToastComponent;*/
@@ -75,7 +75,7 @@ abstract class Mixin_Gui_Editor {
 		at = @At(value = "INVOKE", target = "Lnet/minecraft/client/gui/components/toasts/ToastManager;extractRenderState(Lnet/minecraft/client/gui/GuiGraphicsExtractor;)V")
 	)
 	private void keyframe$fitToasts(ToastManager toasts, GuiGraphicsExtractor graphics, Operation<Void> original) {
-	*///?} elif >=1.21.4 {
+	*///?} elif >=1.21.11 {
 	/*@WrapOperation(
 		method = "extractGui(Lnet/minecraft/client/DeltaTracker;ZZ)V",
 		at = @At(value = "INVOKE", target = "Lnet/minecraft/client/gui/components/toasts/ToastManager;render(Lnet/minecraft/client/gui/GuiGraphicsExtractor;)V")

@@ -257,8 +257,6 @@ object Editor {
 		}
 	}
 
-	// When the editor is idle, the preview steps through each part of the timeline that has no thumbnail yet. The
-	// preview pane keeps showing the playhead frame during this, and playing or scrubbing brings the preview back right away.
 	private fun sweep() {
 		if (quietTicks < SWEEP_DELAY_TICKS) return run { quietTicks++ }
 		if (!Thumbnails.working) return
@@ -391,7 +389,7 @@ object Editor {
 	private fun target(): Triple<Int, Path, Int>? {
 		val (index, offset) = locate(clips, playhead) ?: return null
 		val clip = clips[index]
-		return Triple(index, Recorder.replayFile(clip.file), minOf(clip.sourceTick(offset), maxOf(clip.end - 1, clip.start)))
+		return Triple(index, Recorder.replayFile(clip.file), clip.sourceTick(offset).coerceAtMost(maxOf(clip.end - 1, clip.start)))
 	}
 
 	fun seek(time: Int) {
@@ -477,7 +475,7 @@ object Editor {
 	}
 
 	fun addTitle(at: Int = playhead) {
-		val start = minOf(at, maxOf(total - 1, 0))
+		val start = at.coerceAtMost(maxOf(total - 1, 0))
 		val title = TimelineTitle("Title", start, maxOf(minOf(start + TITLE_TICKS, total), start + 1))
 		commit(project.copy(titles = titles + title))
 		selectedTitle = titles.lastIndex
@@ -622,7 +620,6 @@ object Editor {
 		thread(name = "Keyframe Reveal", isDaemon = true) {
 			val shown = try {
 				val process = ProcessBuilder(command).redirectErrorStream(true).redirectOutput(ProcessBuilder.Redirect.DISCARD).start()
-				// explorer.exe exits with 1 even when it worked
 				process.waitFor() == 0 || "win" in os
 			} catch (_: IOException) {
 				false

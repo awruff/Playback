@@ -12,7 +12,7 @@ import net.minecraft.network.chat.Component;
 import net.minecraft.network.chat.MutableComponent;
 import net.minecraft.network.chat.Style;
 import net.minecraft.network.chat.ComponentSerialization;
-//? if >=1.21.10 {
+//? if >=1.21.11 {
 import net.minecraft.network.chat.FontDescription;
 import net.minecraft.network.chat.contents.objects.AtlasSprite;
 import net.minecraft.network.chat.contents.objects.ObjectInfo;
@@ -28,6 +28,7 @@ import java.util.ArrayList;
 import java.util.BitSet;
 import java.util.Collections;
 import java.util.IdentityHashMap;
+import java.util.Map;
 import java.util.Set;
 import java.util.List;
 
@@ -47,6 +48,12 @@ public class ScreenCapture extends ScreenWire {
     private static float offsetX;
     private static float offsetY;
     private static float alpha = 1.0f;
+    public static boolean dryRun;
+    private static final Map<Object, int[]> elementStarts = new IdentityHashMap<>();
+    private static final Map<Object, CachedOps> elementOps = new IdentityHashMap<>();
+
+    private record CachedOps(int count, byte[] ops) {
+    }
 
     public static boolean recording() {
         Recorder recorder = Flashback.RECORDER;
@@ -163,6 +170,49 @@ public class ScreenCapture extends ScreenWire {
         }
     }
 
+    public static void beginElement(Object element) {
+        if (active()) {
+            elementStarts.put(element, new int[]{body.writerIndex(), count});
+        }
+    }
+
+    public static void endElement(Object element) {
+        int[] start = elementStarts.remove(element);
+        if (start == null || !active()) {
+            return;
+        }
+        byte[] ops = new byte[body.writerIndex() - start[0]];
+        body.getBytes(start[0], ops);
+        elementOps.put(element, new CachedOps(count - start[1], ops));
+    }
+
+    public static void replayElement(Object element) {
+        CachedOps cached = elementOps.get(element);
+        if (cached != null && active()) {
+            body.writeBytes(cached.ops());
+            count += cached.count();
+        }
+    }
+
+    public static void dryRun(Runnable draw) {
+        if (dryRun || !active()) {
+            draw.run();
+            return;
+        }
+        dryRun = true;
+        try {
+            draw.run();
+        } finally {
+            dryRun = false;
+        }
+        active = false;
+        try {
+            draw.run();
+        } finally {
+            active = true;
+        }
+    }
+
     public static void withBlitKind(int kind, Runnable render) {
         int previous = blitKind;
         blitKind = kind;
@@ -190,6 +240,7 @@ public class ScreenCapture extends ScreenWire {
         active = false;
         groups.clear();
         groupDepth = 0;
+        elementStarts.clear();
         if (body == null) {
             flags = 0;
             return;
@@ -220,19 +271,21 @@ public class ScreenCapture extends ScreenWire {
         flags = 0;
         groups.clear();
         groupDepth = 0;
+        elementStarts.clear();
+        elementOps.clear();
     }
 
     public static double mouseX(Minecraft minecraft) {
-        //? if >=1.21.8
+        //? if >=1.21.11
         return minecraft.mouseHandler.getScaledXPos(minecraft.getWindow());
-        //? if <1.21.8
+        //? if <1.21.11
         //return minecraft.mouseHandler.xpos() * minecraft.getWindow().getGuiScaledWidth() / minecraft.getWindow().getScreenWidth();
     }
 
     public static double mouseY(Minecraft minecraft) {
-        //? if >=1.21.8
+        //? if >=1.21.11
         return minecraft.mouseHandler.getScaledYPos(minecraft.getWindow());
-        //? if <1.21.8
+        //? if <1.21.11
         //return minecraft.mouseHandler.ypos() * minecraft.getWindow().getGuiScaledHeight() / minecraft.getWindow().getScreenHeight();
     }
 
@@ -419,7 +472,7 @@ public class ScreenCapture extends ScreenWire {
     }
 
     private static void appendRun(MutableComponent result, StringBuilder run, Style style) {
-        //? if >=1.21.10 {
+        //? if >=1.21.11 {
         ObjectInfo info = style.getFont() instanceof FontDescription.PlayerSprite(var profile, var hat) ? new PlayerSprite(profile, hat)
             : style.getFont() instanceof FontDescription.AtlasSprite(var atlas, var sprite) ? new AtlasSprite(atlas, sprite) : null;
         if (info != null) {

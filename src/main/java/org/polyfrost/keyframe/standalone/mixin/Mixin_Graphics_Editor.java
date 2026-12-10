@@ -1,6 +1,6 @@
 package org.polyfrost.keyframe.standalone.mixin;
 
-//? if >=1.21.8 {
+//? if >=1.21.11 {
 import com.llamalad7.mixinextras.injector.v2.WrapWithCondition;
 import net.minecraft.client.gui.GuiGraphicsExtractor;
 import net.minecraft.client.renderer.state.gui.GuiRenderState;
@@ -25,7 +25,6 @@ abstract class Mixin_Graphics_Editor {
 		return !ScreenReplay.INSTANCE.getExtractingPreview();
 	}
 
-	// Entity picture-in-picture ignores the pose, so the preview's fit transform has to be baked into its bounds
 	@ModifyVariable(method = ENTITY, at = @At("HEAD"), argsOnly = true, ordinal = 0)
 	private float keyframe$previewEntityScale(float scale) {
 		return ScreenReplay.INSTANCE.getExtractingPreview() ? scale * keyframe$pose().m11() : scale;

@@ -78,9 +78,6 @@ object Puppet : PuppetCore() {
 			if (it.damagedTimer > 0) it.damagedTimer--
 			if (it !== mc.player && !it.removed && it.health <= 0f && ++it.deathTicks >= 20) it.remove()
 		}
-		// The world doesn't tick while rolling, so removed entities pile up until it does. 1.8 entities compare
-		// equal by network id, so clearing a dead player late also drops a respawned one that reuses its id,
-		// leaving it stranded in its chunk.
 		mc.world?.unloadEntities()
 		val player = mc.player?.takeIf { it.health > 0f } ?: return
 		for (effect in player.statusEffects) {

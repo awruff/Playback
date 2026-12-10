@@ -4,10 +4,10 @@ import com.llamalad7.mixinextras.injector.wrapoperation.Operation;
 import com.llamalad7.mixinextras.injector.wrapoperation.WrapOperation;
 //? if >=26.2 {
 import net.minecraft.client.gui.Gui;
-//?} elif >=1.21.4 {
+//?} elif >=1.21.11 {
 /*import net.minecraft.client.Minecraft;
 *///?}
-//? if >=1.21.4 {
+//? if >=1.21.11 {
 import net.minecraft.client.gui.components.toasts.ToastManager;
 //?} else {
 /*import net.minecraft.client.gui.GuiGraphicsExtractor;
@@ -20,12 +20,12 @@ import org.spongepowered.asm.mixin.injection.At;
 
 //? if >=26.2 {
 @Mixin(Gui.class)
-//?} elif >=1.21.4 {
+//?} elif >=1.21.11 {
 /*@Mixin(Minecraft.class)
 *///?} else
 /*@Mixin(GameRenderer.class)*/
 abstract class Mixin_Gui_Audio {
-	//? if >=1.21.4 {
+	//? if >=1.21.11 {
 	@WrapOperation(
 		//? if >=26.2 {
 		method = "update",

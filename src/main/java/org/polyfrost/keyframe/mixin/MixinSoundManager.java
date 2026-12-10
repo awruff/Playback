@@ -1,14 +1,14 @@
 package org.polyfrost.keyframe.mixin;
 
 import net.minecraft.client.resources.sounds.SoundInstance;
-//? if >=1.21.6
+//? if >=1.21.11
 import net.minecraft.client.sounds.SoundEngine;
 import net.minecraft.client.sounds.SoundManager;
 import org.polyfrost.keyframe.ui.UiSoundAction;
 import org.spongepowered.asm.mixin.Mixin;
 import org.spongepowered.asm.mixin.injection.At;
 import org.spongepowered.asm.mixin.injection.Inject;
-//? if >=1.21.6 {
+//? if >=1.21.11 {
 import org.spongepowered.asm.mixin.injection.callback.CallbackInfoReturnable;
 //?} else
 //import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
@@ -17,7 +17,7 @@ import org.spongepowered.asm.mixin.injection.callback.CallbackInfoReturnable;
 public abstract class MixinSoundManager {
 
     @Inject(method = "play", at = @At("RETURN"))
-    //? if >=1.21.6 {
+    //? if >=1.21.11 {
     private void keyframe$captureUiSound(SoundInstance instance, CallbackInfoReturnable<SoundEngine.PlayResult> cir) {
     //?} else
     //private void keyframe$captureUiSound(SoundInstance instance, CallbackInfo ci) {

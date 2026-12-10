@@ -54,7 +54,7 @@ public class UiSoundAction implements Action {
     }
 
     public static void capture(SoundInstance instance) {
-        //? if >=1.21.6 {
+        //? if >=1.21.11 {
         boolean ui = instance.getSource() == SoundSource.UI;
         //?} else
         //boolean ui = instance.getSource() == SoundSource.UI && instance.isRelative() && instance.getAttenuation() == SoundInstance.Attenuation.NONE;

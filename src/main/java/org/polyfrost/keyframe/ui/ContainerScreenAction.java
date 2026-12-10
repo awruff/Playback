@@ -12,7 +12,7 @@ import net.minecraft.client.gui.GuiGraphicsExtractor;
 import net.minecraft.client.gui.screens.MenuScreens;
 import net.minecraft.client.gui.screens.Screen;
 import net.minecraft.client.gui.screens.inventory.AbstractContainerScreen;
-//? if >=1.21.2 {
+//? if >=1.21.11 {
 import net.minecraft.client.gui.screens.inventory.AbstractRecipeBookScreen;
 //?} else
 //import net.minecraft.client.gui.screens.recipebook.RecipeUpdateListener;
@@ -78,7 +78,7 @@ public class ContainerScreenAction implements Action {
         if (!(screen instanceof AbstractContainerScreen<?> container) || screen instanceof CreativeModeInventoryScreen) {
             return false;
         }
-        //? if >=1.21.2 {
+        //? if >=1.21.11 {
         if (screen instanceof AbstractRecipeBookScreen<?> book && book.recipeBookComponent.isVisible()) {
         //?} else
         //if (screen instanceof RecipeUpdateListener book && book.getRecipeBookComponent().isVisible()) {
@@ -256,7 +256,7 @@ public class ContainerScreenAction implements Action {
         if (model.type == null) {
             return new InventoryScreen(player);
         }
-        //? if >=1.21.2 {
+        //? if >=1.21.11 {
         MenuType type = BuiltInRegistries.MENU.getValue(model.type);
         //?} else
         //MenuType type = BuiltInRegistries.MENU.get(model.type);

@@ -9,7 +9,7 @@ import org.spongepowered.asm.mixin.injection.At;
 
 @Mixin(GameRenderer.class)
 abstract class Mixin_GameRenderer_Puppet {
-	//? if >=1.21.2 {
+	//? if >=1.21.11 {
 	@ModifyExpressionValue(method = "renderLevel", at = @At(value = "INVOKE", target = "Lnet/minecraft/client/renderer/GameRenderer;getFov(Lnet/minecraft/client/Camera;FZ)F", ordinal = 0))
 	private float keyframe$fov(float fov) {
 		return ViewCapture.fov(fov);

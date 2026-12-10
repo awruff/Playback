@@ -1,6 +1,6 @@
 package org.polyfrost.keyframe.standalone.mixin;
 
-//? if >=1.21.10 {
+//? if >=1.21.11 {
 //? if >=26.3 {
 import net.minecraft.client.player.LocalPlayer;
 //?} else

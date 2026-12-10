@@ -7,7 +7,6 @@ import org.spongepowered.asm.mixin.Mixin;
 import org.spongepowered.asm.mixin.Pseudo;
 import org.spongepowered.asm.mixin.injection.At;
 
-// OneConfig sizes and blits its HUD target from the SDL framebuffer, which is smaller than the export frame in windowed mode
 @Pseudo
 @Mixin(targets = "pl.tomgirl.pylon.window.DisplaySdl", remap = false)
 abstract class Mixin_DisplaySdl_Export {

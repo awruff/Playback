@@ -33,8 +33,6 @@ abstract class Mixin_ClientPlayNetworkHandler_Core {
 	@Shadow
 	private Minecraft minecraft;
 
-	// MMC Suite swallows the OpenMenu packet after the decoder has recorded it, then closes that menu itself.
-	// Record a clientbound close too, or playback leaves the menu open.
 	@Inject(method = "sendPacket", at = @At("HEAD"))
 	private void keyframe$recordSwallowedMenuClose(Packet<?> packet, CallbackInfo ci) {
 		if (!(packet instanceof CloseInventoryMenuC2SPacket)) return;

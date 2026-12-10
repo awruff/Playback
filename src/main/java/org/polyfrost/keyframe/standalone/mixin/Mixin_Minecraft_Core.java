@@ -5,7 +5,7 @@ import com.llamalad7.mixinextras.injector.wrapoperation.Operation;
 import net.minecraft.client.Minecraft;
 //? if <26.2
 /*import net.minecraft.client.gui.screens.Screen;*/
-//? if <1.21.10 {
+//? if <1.21.11 {
 /*import com.llamalad7.mixinextras.injector.wrapoperation.WrapOperation;
 import net.minecraft.client.particle.ParticleEngine;
 import net.minecraft.core.BlockPos;
@@ -48,7 +48,7 @@ abstract class Mixin_Minecraft_Core {
 	}
 	*///?}
 
-	//? if <1.21.10 {
+	//? if <1.21.11 {
 	/*@WrapOperation(
 		method = "continueAttack",
 		at = @At(value = "INVOKE", target = "Lnet/minecraft/client/particle/ParticleEngine;crack(Lnet/minecraft/core/BlockPos;Lnet/minecraft/core/Direction;)V")

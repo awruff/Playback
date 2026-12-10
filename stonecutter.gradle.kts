@@ -15,12 +15,31 @@ stonecutter parameters {
             replace("Identifier", "ResourceLocation")
             replace("net.minecraft.resources.Identifier", "net.minecraft.resources.ResourceLocation")
             replace("net.minecraft.util.Util", "net.minecraft.Util")
+            replace("InputConstants.MOD_SUPER", "org.lwjgl.glfw.GLFW.GLFW_MOD_SUPER")
+            replace("InputConstants.MOD_SHIFT", "org.lwjgl.glfw.GLFW.GLFW_MOD_SHIFT")
         }
-        string(current.parsed < "1.21.2") {
+        string(current.parsed < "1.21.11") {
             replace("getDeltaTracker()", "getTimer()")
             replace("EntityEvent.PROTECTED_FROM_DEATH", "EntityEvent.TALISMAN_ACTIVATE")
             replace("player.oldPosition()", "new Vec3(player.xo, player.yo, player.zo)")
             replace("sound.location().toString()", "sound.location.toString()")
+            replace(".sendToTrackingPlayers(", ".broadcast(")
+            replace("renderWithTooltipAndSubtitles", "renderWithTooltip")
+            replace("Lnet/minecraft/network/PacketProcessor;", "Lnet/minecraft/util/thread/BlockableEventLoop;")
+            replace("\"onButton\"", "\"onPress\"")
+            replace("CREATIVE_MODE_TAB::getValue", "CREATIVE_MODE_TAB::get")
+            replace("handleLoginFinished", "handleGameProfile")
+            replace("ClientboundLoginFinishedPacket", "ClientboundGameProfilePacket")
+            replace("RenderSystem.getDevice()", "GlDevice")
+            replace("getCurrentVersion().protocolVersion()", "getCurrentVersion().protocolVersion")
+            replace("CLIENTBOUND_TEMPLATE.details()", "CLIENTBOUND_TEMPLATE")
+            replace("details: ProtocolInfo.Details", "details: ProtocolInfo.Unbound<*, *>")
+            replace("Lnet/minecraft/world/entity/Entity;DDDL", "Lnet/minecraft/world/entity/player/Player;DDDL")
+            replace("playSeededSound(Lnet/minecraft/world/entity/Entity;Lnet", "playSeededSound(Lnet/minecraft/world/entity/player/Player;Lnet")
+            replace("@Nullable Entity except", "@Nullable Player except")
+            replace("ClientLevel level, Entity except", "ClientLevel level, Player except")
+            replace("@Nullable Entity source", "@Nullable Player source")
+            replace("SoundSource.UI", "SoundSource.MASTER")
         }
         string(current.parsed < "26.3") {
             replace("com.mojang.renderpearl.api.pipeline", "com.mojang.blaze3d.pipeline")
@@ -34,35 +53,6 @@ stonecutter parameters {
             replace("com/mojang/renderpearl/api/textures", "com/mojang/blaze3d/textures")
             replace("com.mojang.renderpearl.api.textures", "com.mojang.blaze3d.textures")
             replace("com.mojang.renderpearl.api.GpuFormat", "com.mojang.blaze3d.GpuFormat")
-        }
-        string(current.parsed < "1.21.10") {
-            replace(".sendToTrackingPlayers(", ".broadcast(")
-            replace("renderWithTooltipAndSubtitles", "renderWithTooltip")
-            replace("Lnet/minecraft/network/PacketProcessor;", "Lnet/minecraft/util/thread/BlockableEventLoop;")
-            replace("\"onButton\"", "\"onPress\"")
-        }
-        string(current.parsed < "1.21.4") {
-            replace("CREATIVE_MODE_TAB::getValue", "CREATIVE_MODE_TAB::get")
-            replace("handleLoginFinished", "handleGameProfile")
-            replace("ClientboundLoginFinishedPacket", "ClientboundGameProfilePacket")
-        }
-        string(current.parsed < "1.21.8") {
-            replace("RenderSystem.getDevice()", "GlDevice")
-            replace("getCurrentVersion().protocolVersion()", "getCurrentVersion().protocolVersion")
-            replace("CLIENTBOUND_TEMPLATE.details()", "CLIENTBOUND_TEMPLATE")
-            replace("details: ProtocolInfo.Details", "details: ProtocolInfo.Unbound<*, *>")
-            replace("Lnet/minecraft/world/entity/Entity;DDDL", "Lnet/minecraft/world/entity/player/Player;DDDL")
-            replace("playSeededSound(Lnet/minecraft/world/entity/Entity;Lnet", "playSeededSound(Lnet/minecraft/world/entity/player/Player;Lnet")
-            replace("@Nullable Entity except", "@Nullable Player except")
-            replace("ClientLevel level, Entity except", "ClientLevel level, Player except")
-            replace("@Nullable Entity source", "@Nullable Player source")
-        }
-        string(current.parsed < "1.21.6") {
-            replace("SoundSource.UI", "SoundSource.MASTER")
-        }
-        string(current.parsed < "1.21.10" && current.parsed >= "1.21.1") {
-            replace("InputConstants.MOD_SUPER", "org.lwjgl.glfw.GLFW.GLFW_MOD_SUPER")
-            replace("InputConstants.MOD_SHIFT", "org.lwjgl.glfw.GLFW.GLFW_MOD_SHIFT")
         }
         string(current.parsed < "26.2") {
             replace("minecraft.gui.hud.getGuiTicks()", "minecraft.gui.getGuiTicks()")

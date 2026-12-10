@@ -8,7 +8,7 @@ import net.minecraft.core.Holder;
 import net.minecraft.sounds.SoundEvent;
 import net.minecraft.sounds.SoundSource;
 import net.minecraft.world.entity.Entity;
-//? if <1.21.8
+//? if <1.21.11
 /*import net.minecraft.world.entity.player.Player;*/
 import org.polyfrost.keyframe.standalone.playback.LocalEvents;
 import org.spongepowered.asm.mixin.Mixin;

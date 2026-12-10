@@ -77,7 +77,7 @@ private fun curSize(buffer: ByteBuffer, entry: Int): Int {
 }
 
 private fun readPng(data: ByteArray, hotX: Int, hotY: Int): CursorPixels =
-	//? if >=1.21.4 {
+	//? if >=1.21.11 {
 	NativeImage.read(data).use { CursorPixels(it.width, it.height, hotX, hotY, it.pixels) }
 	//?} else
 	/*NativeImage.read(data).use { CursorPixels(it.width, it.height, hotX, hotY, it.pixelsRGBA.map(::swapRedBlue).toIntArray()) }*/
@@ -112,7 +112,7 @@ object SystemCursor {
 		val image = NativeImage(pixels.width, pixels.height, false)
 		for (i in pixels.argb.indices) image.setPixel(i % pixels.width, i / pixels.width, pixels.argb[i])
 		val id = identifier(Standalone.MOD_ID, "system_cursor")
-		//? if >=1.21.8 {
+		//? if >=1.21.11 {
 		Minecraft.getInstance().textureManager.register(id, DynamicTexture({ "Keyframe cursor" }, image))
 		//?} else
 		/*Minecraft.getInstance().textureManager.register(id, DynamicTexture(image))*/

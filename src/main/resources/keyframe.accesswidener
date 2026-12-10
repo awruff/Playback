@@ -21,10 +21,8 @@ accessible method net/minecraft/client/gui/Hud extractSpyglassOverlay (Lnet/mine
 #? if <26.1
 #accessible method net/minecraft/client/gui/Gui renderSpyglassOverlay (Lnet/minecraft/client/gui/GuiGraphicsExtractor;F)V
 accessible field net/minecraft/network/protocol/game/ClientboundSetCameraPacket cameraId I
-#? if >=1.21.6
+#? if >=1.21.11
 accessible method net/minecraft/client/gui/GuiGraphicsExtractor innerBlit (Lcom/mojang/renderpearl/api/pipeline/RenderPipeline;Lnet/minecraft/resources/Identifier;IIIIFFFFI)V
-#? if 1.21.4
-#accessible method net/minecraft/client/gui/GuiGraphicsExtractor innerBlit (Ljava/util/function/Function;Lnet/minecraft/resources/Identifier;IIIIFFFFI)V
 #? if 1.21.1
 #accessible method net/minecraft/client/gui/GuiGraphicsExtractor innerBlit (Lnet/minecraft/resources/Identifier;IIIIIFFFFFFFF)V
 #? if <26.3 {
@@ -40,9 +38,9 @@ accessible field net/minecraft/client/gui/screens/inventory/AbstractContainerScr
 accessible field net/minecraft/world/inventory/AbstractContainerMenu dataSlots Ljava/util/List;
 accessible field net/minecraft/world/inventory/AbstractContainerMenu menuType Lnet/minecraft/world/inventory/MenuType;
 accessible method net/minecraft/client/gui/screens/MenuScreens getConstructor (Lnet/minecraft/world/inventory/MenuType;)Lnet/minecraft/client/gui/screens/MenuScreens$ScreenConstructor;
-#? if >=1.21.2
+#? if >=1.21.11
 accessible field net/minecraft/client/gui/screens/inventory/AbstractRecipeBookScreen recipeBookComponent Lnet/minecraft/client/gui/screens/recipebook/RecipeBookComponent;
 #? if >=26.3
 accessible field net/minecraft/client/gui/Gui guiRenderState Lnet/minecraft/client/renderer/state/gui/GuiRenderState;
-#? if >=1.21.10
+#? if >=1.21.11
 accessible class net/minecraft/client/gui/components/AbstractSelectionList$Entry

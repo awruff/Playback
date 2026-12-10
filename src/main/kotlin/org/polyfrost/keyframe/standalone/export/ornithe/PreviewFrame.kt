@@ -81,7 +81,6 @@ object PreviewFrame {
 		guiScale = window.scale
 		val displayWidth = mc.width
 		val displayHeight = mc.height
-		// PolyCrosshair and VanillaHUD center on mc.width/height, so those must match the preview while the HUD draws
 		mc.width = area.width * window.scale
 		mc.height = area.height * window.scale
 		try {

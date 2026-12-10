@@ -1,7 +1,7 @@
 package org.polyfrost.keyframe.standalone.export
 
 import com.mojang.blaze3d.systems.RenderSystem
-//? if >=1.21.8 {
+//? if >=1.21.11 {
 import com.mojang.renderpearl.api.buffers.GpuBuffer
 import com.mojang.renderpearl.api.commands.GpuFence
 //?}
@@ -13,7 +13,7 @@ import net.fabricmc.loader.api.FabricLoader
 import net.minecraft.client.Minecraft
 import net.minecraft.util.TimeSource
 import net.minecraft.util.Util
-//? if >=1.21.8 {
+//? if >=1.21.11 {
 import net.minecraft.client.renderer.chunk.SectionRenderDispatcher
 import org.polyfrost.keyframe.standalone.mixin.Mixin_LevelRenderer_Export
 import org.polyfrost.keyframe.standalone.mixin.Mixin_SectionTask_Export
@@ -76,7 +76,7 @@ object Export {
 	private val STATUS_INTERVAL = TimeUnit.MILLISECONDS.toNanos(500)
 	private val sodium = FabricLoader.getInstance().isModLoaded("sodium")
 
-	//? if >=1.21.8 {
+	//? if >=1.21.11 {
 	private val LAST_COMPILE_TASK = SectionRenderDispatcher.RenderSection::class.java.declaredFields
 		//? if >=26.2 {
 		.first { SectionRenderDispatcher.RenderSection.SectionTask::class.java.isAssignableFrom(it.type) }
@@ -236,7 +236,7 @@ object Export {
 		session.now = session.origin + frameNanos((session.frame - session.firstFrame).toLong(), session.settings.renderFps)
 	}
 
-	//? if >=1.21.8 {
+	//? if >=1.21.11 {
 	@JvmStatic
 	fun completeSyncTask(section: SectionRenderDispatcher.RenderSection) {
 		(LAST_COMPILE_TASK.get(section) as Mixin_SectionTask_Export?)?.`keyframe$getIsCompleted`()?.set(true)
@@ -397,7 +397,7 @@ object Export {
 		val levelRenderer = Minecraft.getInstance().levelRenderer
 		if (!levelRenderer.hasRenderedAllSections()) return false
 		if (sodium) return true
-		//? if >=1.21.8 {
+		//? if >=1.21.11 {
 		return (levelRenderer as Mixin_LevelRenderer_Export).`keyframe$getVisibleSections`().none { section ->
 			val task = LAST_COMPILE_TASK.get(section) as Mixin_SectionTask_Export?
 			task != null && !task.`keyframe$getIsCompleted`().get() && !task.`keyframe$getIsCancelled`().get()
@@ -625,8 +625,11 @@ object Export {
 		val size = window.queryFramebufferSize()
 		window.width = size.width()
 		window.height = size.height()
+		//? if >=26.1 || <1.21.1 {
 		resizeRenderTargets(size.width(), size.height())
 		mc.resizeGui()
+		//?} else
+		/*mc.resizeDisplay()*/
 		HudManager.viewport = null
 		HudManager.invalidate()
 	}

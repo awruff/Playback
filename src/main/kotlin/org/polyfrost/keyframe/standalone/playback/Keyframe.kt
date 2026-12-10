@@ -13,7 +13,7 @@ import net.minecraft.client.multiplayer.ClientLevel
 import net.minecraft.client.multiplayer.ClientConfigurationPacketListenerImpl
 import net.minecraft.client.multiplayer.ClientRegistryLayer
 import net.minecraft.client.multiplayer.CommonListenerCookie
-//? if >=1.21.10
+//? if >=1.21.11
 import net.minecraft.client.multiplayer.LevelLoadTracker
 import net.minecraft.client.player.LocalPlayer
 import net.minecraft.client.telemetry.TelemetryEventSender
@@ -72,7 +72,7 @@ object Keyframe : KeyframeCore() {
 			CommonPacketTypes.CLIENTBOUND_TRANSFER,
 			CookiePacketTypes.CLIENTBOUND_COOKIE_REQUEST,
 			CommonPacketTypes.CLIENTBOUND_STORE_COOKIE,
-			//? if >=1.21.10 {
+			//? if >=1.21.11 {
 			CommonPacketTypes.CLIENTBOUND_SHOW_DIALOG,
 			ConfigurationPacketTypes.CLIENTBOUND_CODE_OF_CONDUCT,
 			//?}
@@ -97,7 +97,7 @@ object Keyframe : KeyframeCore() {
 		playIds(setOf(GamePacketTypes.CLIENTBOUND_SYSTEM_CHAT, GamePacketTypes.CLIENTBOUND_PLAYER_CHAT, GamePacketTypes.CLIENTBOUND_DISGUISED_CHAT))
 	}
 
-	//? if >=1.21.10 {
+	//? if >=1.21.11 {
 	override val hidesLoadingScreen = true
 
 	override val levelReady: Boolean
@@ -148,7 +148,7 @@ object Keyframe : KeyframeCore() {
 	}
 
 	override fun stopped() {
-		//? if >=1.21.10
+		//? if >=1.21.11
 		Minecraft.getInstance().gui.hud.chat.discardDraft()
 	}
 
@@ -234,7 +234,7 @@ object Keyframe : KeyframeCore() {
 	}
 
 	private fun cookie(header: ReplayHeader) = CommonListenerCookie(
-		//? if >=1.21.10
+		//? if >=1.21.11
 		LevelLoadTracker(),
 		GameProfile(header.uuid, header.name),
 		//? if >=26.2 {
@@ -248,15 +248,12 @@ object Keyframe : KeyframeCore() {
 		null,
 		mapOf(),
 		null,
-		//? if >=1.21.10 {
+		//? if >=1.21.11 {
 		mapOf(),
 		ServerLinks.EMPTY,
 		hashMapOf(),
 		false,
-		//?} elif >=1.21.4 {
-		/*mapOf(),
-		ServerLinks.EMPTY,
-		*///?} else {
+		//?} else {
 		/*false,
 		mapOf(),
 		ServerLinks.EMPTY,

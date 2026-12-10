@@ -1,6 +1,6 @@
 package org.polyfrost.keyframe.standalone.mixin;
 
-//? if >=1.21.8 {
+//? if >=1.21.11 {
 import com.mojang.renderpearl.api.pipeline.RenderPipeline;
 import com.mojang.renderpearl.api.textures.GpuTextureView;
 //? if >=1.21.11

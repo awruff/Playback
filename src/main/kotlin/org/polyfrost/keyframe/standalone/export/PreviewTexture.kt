@@ -2,7 +2,7 @@ package org.polyfrost.keyframe.standalone.export
 
 import androidx.compose.ui.geometry.Rect
 import com.mojang.blaze3d.systems.RenderSystem
-//? if >=1.21.8 {
+//? if >=1.21.11 {
 import com.mojang.renderpearl.api.textures.GpuTexture
 import com.mojang.renderpearl.api.textures.GpuTextureView
 //?}

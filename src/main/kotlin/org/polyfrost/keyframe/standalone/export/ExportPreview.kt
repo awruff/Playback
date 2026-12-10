@@ -5,10 +5,10 @@ import com.mojang.blaze3d.systems.RenderSystem
 import org.polyfrost.keyframe.standalone.compat.*
 //? if >=26.2 {
 import com.mojang.renderpearl.api.GpuFormat
-//?} elif >=1.21.8 {
+//?} elif >=1.21.11 {
 /*import com.mojang.renderpearl.api.textures.TextureFormat
 *///?}
-//? if >=1.21.8 {
+//? if >=1.21.11 {
 import com.mojang.renderpearl.api.textures.GpuTexture
 import com.mojang.renderpearl.api.textures.GpuTextureView
 //?}

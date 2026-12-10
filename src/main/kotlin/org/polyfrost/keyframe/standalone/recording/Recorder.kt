@@ -85,17 +85,12 @@ object Recorder {
 		}
 		val version = SharedConstants.getCurrentVersion()
 		val header = ReplayHeader(
-			//? if >=1.21.10 {
+			//? if >=1.21.11 {
 			version.protocolVersion(),
 			version.name(),
 			profile.id(),
 			profile.name(),
-			//?} elif >=1.21.8 {
-			/*version.protocolVersion(),
-			version.name(),
-			profile.id,
-			profile.name,
-			*///?} else {
+			//?} else {
 			/*version.protocolVersion,
 			version.name,
 			profile.id,

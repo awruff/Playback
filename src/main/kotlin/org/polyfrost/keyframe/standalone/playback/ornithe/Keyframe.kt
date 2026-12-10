@@ -68,9 +68,6 @@ object Keyframe : KeyframeCore() {
 
 	override fun clearWorld(level: ClientLevel, player: LocalPlayer) {
 		level.entities.toList().filter { it !== player }.forEach { level.removeEntity(it.networkId) }
-		// Replaying chunk packets loads a second chunk object at each loaded position. The old one stays in the
-		// chunk list with its entities, and renderers like Argentum keep drawing them. The player comes out first
-		// so the unload doesn't remove it from the world; it rejoins a chunk on its next tick.
 		if (player.inChunk) level.getChunkAt(player.chunkX, player.chunkZ).removeEntity(player)
 		player.inChunk = false
 		(level.chunkSource as Mixin_ClientChunkCache_Rewind).`keyframe$getChunks`().toList().forEach { level.updateChunk(it.chunkX, it.chunkZ, false) }

@@ -130,7 +130,6 @@ object ScreenReplay : ScreenReplayCore() {
 		}
 	}
 
-	// PolyCompose only paints the open screen, and paints it at the end of the frame, after PreviewTexture.capture()
 	private fun drawDetached(screen: Screen, cursor: CursorSample?): Boolean {
 		val draw = detachedDraw ?: return false
 		if (screen !is ComposeScreen || !GLX.useFbo()) return false

@@ -22,7 +22,7 @@ public abstract class Mixin_Minecraft_Export {
 		method = "renderFrame(Z)V",
 		//? if >=26.2 {
 		at = @At(value = "INVOKE", target = "Lnet/minecraft/client/renderer/LevelRenderer;endFrame()V", shift = At.Shift.AFTER)
-		//?} elif >=1.21.4 {
+		//?} elif >=1.21.11 {
 		/*at = @At(value = "INVOKE", target = "Lcom/mojang/blaze3d/systems/RenderSystem;flipFrame(Lcom/mojang/blaze3d/TracyFrameCapture;)V", shift = At.Shift.AFTER)
 		*///?} else
 		/*at = @At(value = "INVOKE", target = "Lcom/mojang/blaze3d/systems/RenderSystem;flipFrame()V", shift = At.Shift.AFTER)*/
@@ -58,7 +58,7 @@ public abstract class Mixin_Minecraft_Export {
 	//?} else {
 	/*@WrapWithCondition(
 		method = "renderFrame(Z)V",
-		//? if >=1.21.8 {
+		//? if >=1.21.11 {
 		at = @At(value = "INVOKE", target = "Lcom/mojang/renderpearl/api/pipeline/RenderTarget;blitToScreen()V")
 	)
 	private boolean keyframe$blitPreview(RenderTarget target) {

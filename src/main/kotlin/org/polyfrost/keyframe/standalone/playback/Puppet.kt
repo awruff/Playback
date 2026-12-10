@@ -5,7 +5,7 @@ import io.netty.buffer.ByteBufUtil
 import io.netty.buffer.Unpooled
 import net.minecraft.client.CameraType
 import net.minecraft.client.KeyMapping
-//? if >=1.21.4 {
+//? if >=1.21.11 {
 import net.minecraft.client.player.ClientInput
 //?} else
 /*import net.minecraft.client.player.Input*/
@@ -18,7 +18,7 @@ import net.minecraft.world.InteractionHand
 import net.minecraft.world.entity.HumanoidArm
 import net.minecraft.world.entity.LivingEntity
 import net.minecraft.world.entity.Pose
-//? if >=1.21.4
+//? if >=1.21.11
 import net.minecraft.world.entity.player.Input
 import net.minecraft.world.entity.player.Inventory
 import net.minecraft.world.item.ItemStack
@@ -26,11 +26,11 @@ import net.minecraft.world.item.ItemStack
 import net.minecraft.world.item.SwingAnimationType
 import net.minecraft.world.item.component.SwingAnimation
 //?}
-//? if >=1.21.10
+//? if >=1.21.11
 import org.polyfrost.keyframe.standalone.mixin.Mixin_ClientAvatarState_Puppet
 import org.polyfrost.keyframe.standalone.mixin.Mixin_FirstPersonHandsAndItems_Puppet
 import org.polyfrost.keyframe.standalone.mixin.Mixin_LivingEntity_Puppet
-//? if >=1.21.10
+//? if >=1.21.11
 import org.polyfrost.keyframe.standalone.mixin.Mixin_LocalPlayer_Spinning
 //? if >=26.3
 import org.polyfrost.keyframe.standalone.mixin.Mixin_SwingState_Puppet
@@ -396,7 +396,7 @@ object Puppet : PuppetCore() {
 	fun beforeTick(player: LocalPlayer) {
 		if (!Keyframe.active || Keyframe.rolling) return
 		val snapshot = snapshot ?: return
-		//? if >=1.21.4 {
+		//? if >=1.21.11 {
 		player.input = ClientInput().apply {
 			keyPresses = Input(false, false, false, false, false, snapshot.has(SHIFT), false)
 		}
@@ -427,7 +427,7 @@ object Puppet : PuppetCore() {
 		player.yBob = snapshot.yBob
 		player.xBobO = snapshot.xBobO
 		player.yBobO = snapshot.yBobO
-		//? if >=1.21.10 {
+		//? if >=1.21.11 {
 		(player.avatarState() as Mixin_ClientAvatarState_Puppet).run {
 			`keyframe$setBob`(snapshot.bob)
 			`keyframe$setWalkDist`(snapshot.walkDist)
@@ -472,12 +472,12 @@ object Puppet : PuppetCore() {
 			sampledSlots.clear()
 		}
 		val delta = player.deltaMovement
-		//? if >=1.21.10
+		//? if >=1.21.11
 		val avatar = player.avatarState()
 		val living = player as Mixin_LivingEntity_Puppet
 		val swing = sampleSwing(player)
 		val hands = hands(player)
-		//? if >=1.21.10
+		//? if >=1.21.11
 		val spinning = spinning(player)
 		val flags = flag(player.onGround(), ON_GROUND) or
 			flag(player.isShiftKeyDown, SHIFT) or
@@ -516,7 +516,7 @@ object Puppet : PuppetCore() {
 				player.yBob,
 				player.xBobO,
 				player.yBobO,
-				//? if >=1.21.10 {
+				//? if >=1.21.11 {
 				avatar.getInterpolatedBob(1f),
 				avatar.getInterpolatedWalkDistance(1f),
 				//?} else {
@@ -537,7 +537,7 @@ object Puppet : PuppetCore() {
 					mc.gui.hud.guiTicks,
 					player.portalEffectIntensity,
 					player.oPortalEffectIntensity,
-					//? if >=1.21.10 {
+					//? if >=1.21.11 {
 					spinning.`keyframe$getSpinningTime`(),
 					spinning.`keyframe$getSpinningSpeed`(),
 					//?} else {
@@ -677,7 +677,7 @@ object Puppet : PuppetCore() {
 	private fun hands(player: LocalPlayer) =
 		Minecraft.getInstance().gameRenderer.itemInHandRenderer as Mixin_FirstPersonHandsAndItems_Puppet
 
-	//? if >=1.21.10
+	//? if >=1.21.11
 	/^private fun spinning(player: LocalPlayer) = Minecraft.getInstance().gameRenderer as Mixin_LocalPlayer_Spinning^/
 	*///?}
 
@@ -695,7 +695,7 @@ object Puppet : PuppetCore() {
 	private fun applyEffects(player: LocalPlayer, effects: ScreenEffects) {
 		player.portalEffectIntensity = effects.portalIntensity
 		player.oPortalEffectIntensity = effects.oPortalIntensity
-		//? if >=1.21.10 {
+		//? if >=1.21.11 {
 		spinning(player).run {
 			`keyframe$setSpinningTime`(effects.spinningTime)
 			`keyframe$setSpinningSpeed`(effects.spinningSpeed)

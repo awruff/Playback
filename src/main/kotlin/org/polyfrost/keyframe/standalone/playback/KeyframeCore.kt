@@ -165,7 +165,6 @@ abstract class KeyframeCore {
 		started()
 	}
 
-	/** Moves a running preview to [tick] in place, or returns false when it has to start over from another entry point. */
 	fun moveTo(tick: Int): Boolean {
 		val session = session ?: return false
 		val entry = entryBefore(session.entries, tick)
@@ -217,8 +216,6 @@ abstract class KeyframeCore {
 
 	private fun sideReader(session: Session) = ReplayReader(session.file, session.reader.header.protocol).apply { skipBefore(session.origin) }
 
-	// Everything before the origin belongs to an earlier world. Only records that carry state across a world change
-	// get applied, and packet payloads are never copied out of the chunk.
 	private fun skipToOrigin(session: Session) {
 		if (session.origin <= 0) return
 		val entries = EntryTracker()
@@ -243,8 +240,6 @@ abstract class KeyframeCore {
 		if (!previewing || Editor.away || screen is EditorScreen) return true
 		if (screen is LevelLoadingScreen) return !hidesLoadingScreen
 		ScreenReplay.adopt(screen)
-		// The level loading screen may have replaced the editor. Whatever closes it has to put the editor back,
-		// otherwise the replayed world and its menus fill the window until the next tick.
 		if (Minecraft.getInstance().gui.screen() !is EditorScreen) Minecraft.getInstance().gui.setScreen(EditorScreen())
 		return false
 	}

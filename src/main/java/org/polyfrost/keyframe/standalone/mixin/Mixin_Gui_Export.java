@@ -31,7 +31,7 @@ public abstract class Mixin_Gui_Export {
 		return Export.renderHud() && !Keyframe.INSTANCE.getPreviewing();
 	}
 	//?} else {
-	/*//? if >=1.21.10 {
+	/*//? if >=1.21.11 {
 	/^@WrapWithCondition(
 		method = "extractGui(Lnet/minecraft/client/DeltaTracker;ZZ)V",
 		at = @At(value = "INVOKE", target = "Lnet/minecraft/client/gui/Gui;extractDebugOverlay(Lnet/minecraft/client/gui/GuiGraphicsExtractor;)V")

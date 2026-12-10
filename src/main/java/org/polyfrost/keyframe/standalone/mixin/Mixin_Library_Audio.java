@@ -3,7 +3,7 @@ package org.polyfrost.keyframe.standalone.mixin;
 import com.llamalad7.mixinextras.injector.ModifyReturnValue;
 import com.llamalad7.mixinextras.injector.wrapmethod.WrapMethod;
 import com.llamalad7.mixinextras.injector.wrapoperation.Operation;
-//? if <1.21.10
+//? if <1.21.11
 /*import com.llamalad7.mixinextras.injector.wrapoperation.WrapOperation;*/
 import com.llamalad7.mixinextras.sugar.Local;
 import com.mojang.blaze3d.audio.Library;
@@ -32,7 +32,7 @@ abstract class Mixin_Library_Audio {
 		return disconnected || AudioCapture.getSwitching();
 	}
 
-	//? if >=1.21.10 {
+	//? if >=1.21.11 {
 	@ModifyReturnValue(method = "createAttributes", at = @At("RETURN"))
 	private IntBuffer keyframe$loopbackFormat(IntBuffer attributes, @Local(argsOnly = true) MemoryStack stack) {
 		return AudioCapture.getArmed() ? AudioCapture.attributes(stack, attributes) : attributes;

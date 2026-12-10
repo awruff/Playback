@@ -18,7 +18,6 @@ abstract class Mixin_ClientPlayNetworkHandler_Chat {
 	@Unique
 	private static final byte ACTION_BAR = 2;
 
-	// Runs without other mods' injections on purpose, so chat mods don't react to replayed messages.
 	@WrapMethod(method = "handleChatMessage")
 	private void keyframe$muteReplayedChat(ChatMessageS2CPacket packet, Operation<Void> original) {
 		if (!Keyframe.INSTANCE.getMutesChatEvents()) {

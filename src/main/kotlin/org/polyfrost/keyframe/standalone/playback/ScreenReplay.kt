@@ -1,10 +1,10 @@
 package org.polyfrost.keyframe.standalone.playback
 
 //? if >=1.21.1 {
-//? if >=1.21.10
+//? if >=1.21.11
 import com.mojang.blaze3d.platform.cursor.CursorType
 import net.minecraft.client.gui.GuiGraphicsExtractor
-//? if >=1.21.4 {
+//? if >=1.21.11 {
 import net.minecraft.client.gui.components.AbstractScrollArea
 //?} else
 /*import net.minecraft.client.gui.components.AbstractSelectionList*/
@@ -17,7 +17,7 @@ import net.minecraft.client.gui.screens.PauseScreen
 import net.minecraft.client.gui.screens.inventory.CreativeModeInventoryScreen
 import net.minecraft.client.gui.screens.inventory.InventoryScreen
 import net.minecraft.client.player.LocalPlayer
-//? if >=1.21.8
+//? if >=1.21.11
 import net.minecraft.client.renderer.RenderPipelines
 import net.minecraft.core.registries.BuiltInRegistries
 import net.minecraft.resources.Identifier
@@ -236,8 +236,6 @@ abstract class ScreenReplayCore {
 		applyState()
 	}
 
-	// Older recordings have no close for an OpenMenu packet a mod swallowed, so replaying that packet opens a menu the
-	// player never saw. If the live screen still differs from the recorded one after a couple of ticks, switch back.
 	private fun closeUnrecorded() {
 		val name = recorded ?: return
 		if (pending != null || Keyframe.rolling) return
@@ -356,7 +354,7 @@ object ScreenReplay : ScreenReplayCore() {
 				edited = true
 			}
 		}
-		//? if >=1.21.4 {
+		//? if >=1.21.11 {
 		widgets.filterIsInstance<AbstractScrollArea>().zip(state.scrollAreas).forEach { (area, amount) ->
 			if (area.scrollAmount() != amount) area.setScrollAmount(amount)
 		}
@@ -402,7 +400,7 @@ object ScreenReplay : ScreenReplayCore() {
 				creative?.let { BuiltInRegistries.CREATIVE_MODE_TAB.getKey(it.getSelectedTab())?.toString() }.orEmpty(),
 				(creative as Mixin_CreativeModeInventoryScreen_ScreenState?)?.`keyframe$getScrollOffs`() ?: 0f,
 				widgets.filterIsInstance<EditBox>().map { redactCommand(it.value) },
-				//? if >=1.21.4 {
+				//? if >=1.21.11 {
 				widgets.filterIsInstance<AbstractScrollArea>().map { it.scrollAmount() },
 				//?} else
 				/*widgets.filterIsInstance<AbstractSelectionList<*>>().map { it.scrollAmount },*/
@@ -438,13 +436,13 @@ object ScreenReplay : ScreenReplayCore() {
 			} finally {
 				extractingPreview = false
 			}
-			//? if >=1.21.10
+			//? if >=1.21.11
 			graphics.requestCursor(CursorType.DEFAULT)
 		}
 	}
 
 	fun extractPreviewDebugOverlay(graphics: GuiGraphicsExtractor) {
-		//? if >=1.21.10 {
+		//? if >=1.21.11 {
 		if (!Keyframe.previewing || !Export.renderHud()) return
 		PreviewFrame.fitGui(graphics) { Minecraft.getInstance().gui.hud.extractDebugOverlay(graphics) }
 		//?}
@@ -462,7 +460,7 @@ object ScreenReplay : ScreenReplayCore() {
 			)
 		}
 		PauseScreen::class.java.name -> PauseScreen(true)
-		//? if >=1.21.10 {
+		//? if >=1.21.11 {
 		ChatScreen::class.java.name -> ChatScreen("", false)
 		//?} else
 		/*ChatScreen::class.java.name -> ChatScreen("")*/
@@ -477,7 +475,7 @@ object ScreenReplay : ScreenReplayCore() {
 			deltaTracker.getGameTimeDeltaPartialTick(true),
 			(mc.mouseHandler.getScaledXPos(window) - window.guiScaledWidth / 2).toFloat(),
 			(mc.mouseHandler.getScaledYPos(window) - window.guiScaledHeight / 2).toFloat(),
-			//? if >=1.21.10 {
+			//? if >=1.21.11 {
 			window.guiScale,
 			//?} else
 			/*window.guiScale.toInt(),*/
@@ -493,11 +491,9 @@ object ScreenReplay : ScreenReplayCore() {
 	fun drawCursor(graphics: GuiGraphicsExtractor, cursor: CursorSample) {
 		val image = SystemCursor.get() ?: return
 		graphics.pose().pushMatrix().translate(cursor.x, cursor.y).scale(image.scale / cursor.guiScale)
-		//? if >=1.21.8 {
+		//? if >=1.21.11 {
 		graphics.blit(RenderPipelines.GUI_TEXTURED, image.texture, -image.hotX, -image.hotY, 0f, 0f, image.width, image.height, image.width, image.height)
-		//?} elif >=1.21.4 {
-		/*graphics.blit(net.minecraft.client.renderer.RenderType::guiTextured, image.texture, -image.hotX, -image.hotY, 0f, 0f, image.width, image.height, image.width, image.height)
-		*///?} else
+		//?} else
 		/*graphics.blit(image.texture, -image.hotX, -image.hotY, 0f, 0f, image.width, image.height, image.width, image.height)*/
 		graphics.pose().popMatrix()
 	}

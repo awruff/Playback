@@ -10,14 +10,14 @@ import net.minecraft.client.gui.GuiGraphicsExtractor;
 import net.minecraft.client.gui.Hud;
 //?} else
 /*import net.minecraft.client.gui.Gui;*/
-//? if <1.21.8
+//? if <1.21.11
 //import net.minecraft.client.multiplayer.PlayerInfo;
 import net.minecraft.client.player.AbstractClientPlayer;
 import net.minecraft.client.player.LocalPlayer;
 import net.minecraft.core.Holder;
 import net.minecraft.world.effect.MobEffect;
 import net.minecraft.world.effect.MobEffectInstance;
-//? if >=1.21.4
+//? if >=1.21.11
 import net.minecraft.world.entity.EquipmentSlot;
 import net.minecraft.world.entity.player.Inventory;
 import net.minecraft.world.item.ItemStack;
@@ -35,7 +35,7 @@ import org.spongepowered.asm.mixin.injection.At;
 import org.spongepowered.asm.mixin.injection.Inject;
 import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
 
-//? if <1.21.2
+//? if <1.21.11
 //import net.minecraft.world.entity.Entity;
 
 import java.util.Collection;
@@ -52,7 +52,7 @@ public abstract class MixinHud {
         return player != null ? player.isScoping() : original;
     }
 
-    //? if >=1.21.4 {
+    //? if >=1.21.11 {
     @WrapOperation(method = "extractCameraOverlays", at = @At(value = "INVOKE", target = "Lnet/minecraft/client/player/LocalPlayer;getItemBySlot(Lnet/minecraft/world/entity/EquipmentSlot;)Lnet/minecraft/world/item/ItemStack;"))
     private ItemStack keyframe$getItemBySlot(LocalPlayer instance, EquipmentSlot slot, Operation<ItemStack> original) {
         ItemStack item = original.call(instance, slot);
@@ -79,7 +79,7 @@ public abstract class MixinHud {
         return player != null ? player.getPercentFrozen() : original;
     }
 
-    //? if >=1.21.8 {
+    //? if >=1.21.11 {
     @ModifyExpressionValue(method = "extractCameraOverlays", at = @At(value = "FIELD", target = "Lnet/minecraft/client/player/LocalPlayer;oPortalEffectIntensity:F"))
     private float keyframe$oPortalEffectIntensity(float original) {
         return Keyframe.spectated() != null ? Keyframe.oPortalIntensity() : original;
@@ -130,7 +130,7 @@ public abstract class MixinHud {
     @ModifyExpressionValue(method = "extractSelectedItemName", at = @At(value = "INVOKE", target = "Lnet/minecraft/client/multiplayer/MultiPlayerGameMode;canHurtPlayer()Z"))
     private boolean keyframe$spectatedIsSurvival(boolean original) {
         AbstractClientPlayer player = Keyframe.spectated();
-        //? if >=1.21.8 {
+        //? if >=1.21.11 {
         GameType gameType = player != null ? player.gameMode() : null;
         //?} else {
         /*PlayerInfo info = player != null && Minecraft.getInstance().getConnection() != null ? Minecraft.getInstance().getConnection().getPlayerInfo(player.getUUID()) : null;
@@ -141,7 +141,7 @@ public abstract class MixinHud {
 
     //? if >=26.2 {
     @ModifyExpressionValue(method = {"extractPlayerHealth", "extractAirBubbles", "extractFood"}, at = @At(value = "FIELD", target = "Lnet/minecraft/client/gui/Hud;tickCount:I", opcode = Opcodes.GETFIELD))
-    //?} elif >=1.21.4 {
+    //?} elif >=1.21.11 {
     /*@ModifyExpressionValue(method = {"extractPlayerHealth", "extractAirBubbles", "extractFood"}, at = @At(value = "FIELD", target = "Lnet/minecraft/client/gui/Gui;tickCount:I", opcode = Opcodes.GETFIELD))
     *///?} else {
     /*@ModifyExpressionValue(method = {"extractPlayerHealth", "extractFood"}, at = @At(value = "FIELD", target = "Lnet/minecraft/client/gui/Gui;tickCount:I", opcode = Opcodes.GETFIELD))
@@ -184,7 +184,7 @@ public abstract class MixinHud {
         }
     }
 
-    //? if <1.21.2 {
+    //? if <1.21.11 {
     /*@WrapMethod(method = "renderCrosshair")
     private void keyframe$captureCrosshairBlend(GuiGraphicsExtractor graphics, DeltaTracker deltaTracker, Operation<Void> original) {
         ScreenCapture.withBlitKind(1, () -> original.call(graphics, deltaTracker));
