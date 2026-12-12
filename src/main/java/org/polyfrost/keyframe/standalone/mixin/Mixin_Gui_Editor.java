@@ -20,6 +20,7 @@ import net.minecraft.client.gui.components.toasts.ToastManager;
 /*import net.minecraft.client.gui.components.toasts.ToastComponent;*/
 import org.polyfrost.keyframe.standalone.export.Export;
 import org.polyfrost.keyframe.standalone.playback.Keyframe;
+import org.polyfrost.keyframe.standalone.playback.ScreenReplay;
 import org.polyfrost.keyframe.standalone.export.PreviewFrame;
 import org.polyfrost.keyframe.standalone.editor.TitleOverlay;
 import org.spongepowered.asm.mixin.Mixin;
@@ -88,6 +89,10 @@ abstract class Mixin_Gui_Editor {
 	)
 	private void keyframe$fitToasts(ToastComponent toasts, GuiGraphicsExtractor graphics, Operation<Void> original) {
 	*///?}
+		if (ScreenReplay.INSTANCE.getExtractedPreviewToasts()) {
+			ScreenReplay.INSTANCE.setExtractedPreviewToasts(false);
+			return;
+		}
 		PreviewFrame.INSTANCE.fitGui(graphics, () -> {
 			if (Export.renderHud()) original.call(toasts, graphics);
 		});

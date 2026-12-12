@@ -448,6 +448,27 @@ object ScreenReplay : ScreenReplayCore() {
 		//?}
 	}
 
+	var extractedPreviewToasts = false
+
+	fun extractPreviewToasts(graphics: GuiGraphicsExtractor) {
+		if (!Keyframe.previewing) return
+		extractedPreviewToasts = true
+		if (!Export.renderHud()) return
+		val mc = Minecraft.getInstance()
+		PreviewFrame.fitGui(graphics) {
+			//? if >=26.2 {
+			mc.gui.toastManager().extractRenderState(graphics)
+			//?} elif >=26.1 {
+			/*mc.toastManager.extractRenderState(graphics)*/
+			//?} elif >=1.21.11 {
+			/*mc.toastManager.render(graphics)*/
+			//?} else
+			/*mc.toasts.render(graphics)*/
+		}
+		//? if >=1.21.11
+		graphics.nextStratum()
+	}
+
 	override fun pauseScreen() = PauseScreen(true)
 
 	override fun create(name: String, player: LocalPlayer?, current: Screen?): Screen? = when (name) {

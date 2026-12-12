@@ -43,6 +43,7 @@ abstract class Mixin_Gui_Cursor {
 		if (cursor == null) {
 			ScreenReplay.INSTANCE.extractPreview(graphics, deltaTracker);
 			ScreenReplay.INSTANCE.extractPreviewDebugOverlay(graphics);
+			ScreenReplay.INSTANCE.extractPreviewToasts(graphics);
 			original.call(screen, graphics, mouseX, mouseY, delta);
 		} else {
 			try {
