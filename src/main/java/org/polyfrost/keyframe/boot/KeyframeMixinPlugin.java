@@ -10,11 +10,8 @@ import java.util.Set;
 
 public class KeyframeMixinPlugin implements IMixinConfigPlugin {
 
-    private boolean standalone;
-
     @Override
     public void onLoad(String mixinPackage) {
-        standalone = mixinPackage.startsWith("org.polyfrost.keyframe.standalone.");
     }
 
     @Override
@@ -25,7 +22,7 @@ public class KeyframeMixinPlugin implements IMixinConfigPlugin {
     @Override
     public boolean shouldApplyMixin(String targetClassName, String mixinClassName) {
         if (mixinClassName.endsWith("_OverflowAnimations") && !(loaded("overflowanimations") && loaded("mixinsquared"))) return false;
-        return KeyframeEntrypoint.flashback() != standalone;
+        return !KeyframeEntrypoint.flashback();
     }
 
     private static boolean loaded(String mod) {

@@ -13,7 +13,9 @@ import net.minecraft.client.renderer.GameRenderer;
 *///?}
 import net.minecraft.client.gui.GuiGraphicsExtractor;
 import org.polyfrost.keyframe.standalone.export.Export;
+import net.minecraft.client.gui.screens.Screen;
 import org.polyfrost.keyframe.standalone.playback.Keyframe;
+import org.polyfrost.keyframe.standalone.playback.ScreenReplay;
 import org.spongepowered.asm.mixin.Mixin;
 import org.spongepowered.asm.mixin.injection.At;
 
@@ -51,4 +53,18 @@ public abstract class Mixin_Gui_Export {
 		return !Export.getActive();
 	}
 	*///?}
+
+	@WrapWithCondition(
+		//? if >=26.2 {
+		method = "extractRenderState(Lnet/minecraft/client/DeltaTracker;ZZ)V",
+		//?} else
+		/*method = "extractGui(Lnet/minecraft/client/DeltaTracker;ZZ)V",*/
+		at = @At(value = "INVOKE", target = "Lnet/minecraft/client/gui/screens/Screen;extractRenderStateWithTooltipAndSubtitles(Lnet/minecraft/client/gui/GuiGraphicsExtractor;IIF)V")
+	)
+	//? if >=26.4 {
+	private boolean keyframe$hideScreenInFreeCamera(Screen screen, GuiGraphicsExtractor graphics) {
+	//?} else
+	/*private boolean keyframe$hideScreenInFreeCamera(Screen screen, GuiGraphicsExtractor graphics, int mouseX, int mouseY, float delta) {*/
+		return ScreenReplay.INSTANCE.showsReplayedScreen();
+	}
 }

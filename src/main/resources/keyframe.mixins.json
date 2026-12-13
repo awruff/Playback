@@ -4,7 +4,7 @@
   "plugin": "org.polyfrost.keyframe.boot.KeyframeMixinPlugin",
   "compatibilityLevel": "${java}",
   "client": [
-    ${mixin_classes}
+    "compat.MixinChatting"
   ],
   "injectors": {
     "defaultRequire": 1

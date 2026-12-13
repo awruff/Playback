@@ -3,7 +3,7 @@
 	"id": "${id}",
 	"version": "${version}",
 	"name": "${name}",
-	"description": "Makes first-person replays look like what the player saw. Works as a Flashback add-on, or records and exports video by itself when Flashback isn't installed.",
+	"description": "Makes first-person replays look like what the player saw. Records and exports first-person video.",
 	"license": "GPL-3.0-only",
 	"icon": "assets/keyframe/icon.png",
 	"environment": "client",
@@ -11,14 +11,8 @@
 		"client": [
 			"org.polyfrost.keyframe.boot.KeyframeEntrypoint"
 		],
-		"keyframe-addon": [
-			"org.polyfrost.keyframe.Keyframe"
-		],
 		"voicechat": [
 			"org.polyfrost.keyframe.standalone.recording.SimpleVoiceChat"
-		],
-		"mixinsquared": [
-			"org.polyfrost.keyframe.compat.LatticeCanceller"
 		],
 		"keyframe-standalone": [
 			{
@@ -39,11 +33,5 @@
 		"fabric-api": "*",
 		"fabric-language-kotlin": "*",
 		"oneconfigv1": ">=${oneconfig}"
-	},
-	"suggests": {
-		"flashback": ">=${flashback}"
-	},
-	"breaks": {
-		"flashback": "<${flashback}"
 	}
 }

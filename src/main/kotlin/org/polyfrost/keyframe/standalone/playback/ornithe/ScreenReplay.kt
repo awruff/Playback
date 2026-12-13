@@ -17,8 +17,11 @@ import net.minecraft.client.render.platform.Lighting
 import net.minecraft.client.render.vertex.DefaultVertexFormat
 import net.minecraft.client.render.vertex.Tesselator
 import net.minecraft.item.CreativeModeTab
+import org.polyfrost.keyframe.compat.ChattingCompat
+import org.polyfrost.oneconfig.api.hud.v1.HudManager
 import org.polyfrost.keyframe.standalone.compat.*
 import org.polyfrost.keyframe.standalone.export.PreviewFrame
+import org.polyfrost.keyframe.standalone.mixin.ornithe.Mixin_ChatGui_Chat
 import org.polyfrost.keyframe.standalone.mixin.ornithe.Mixin_CreativeInventoryScreen_ScreenState
 import org.polyfrost.keyframe.standalone.mixin.ornithe.Mixin_CreativePlayerMenu_ScreenState
 import org.polyfrost.keyframe.standalone.mixin.ornithe.Mixin_ListWidget_ScreenState
@@ -83,6 +86,10 @@ object ScreenReplay : ScreenReplayCore() {
 				screen?.let { widgets<TextFieldWidget>(it) }.orEmpty().map { redactCommand(it.text) },
 				screen?.let { widgets<ListWidget>(it) }.orEmpty().map { (it as Mixin_ListWidget_ScreenState).`keyframe$getScrollAmount`().toDouble() },
 				mc.profilerChart,
+				ChattingCompat.peeking(),
+				chatScroll,
+				HudManager.allHudsHiddenByKey,
+				hudKeys(),
 			),
 		)
 	}
@@ -105,10 +112,15 @@ object ScreenReplay : ScreenReplayCore() {
 		}
 	}
 
+	override var chatScroll: Int
+		get() = (Minecraft.getInstance().gui.chat as Mixin_ChatGui_Chat).`keyframe$getScroll`()
+		set(value) = (Minecraft.getInstance().gui.chat as Mixin_ChatGui_Chat).`keyframe$setScroll`(value)
+
 	fun previewsChat(): Boolean = previewed is ChatScreen
 
 	@JvmStatic
 	fun drawPreview(deltaTracker: DeltaTracker) {
+		if (FreeCamera.current != null) return
 		val screen = previewed ?: return
 		PreviewFrame.fitGui {
 			val mc = Minecraft.getInstance()
@@ -204,10 +216,14 @@ object ScreenReplay : ScreenReplayCore() {
 	fun cursor(deltaTracker: DeltaTracker): CursorSample? =
 		if (Keyframe.previewing) null else sample(deltaTracker, Window(Minecraft.getInstance()))
 
+	@JvmStatic
+	fun showsReplayedScreen(): Boolean = Keyframe.previewing || FreeCamera.current == null
+
 	private fun sample(deltaTracker: DeltaTracker, window: Window): CursorSample? = sample(deltaTracker, window.width, window.height)
 
 	@JvmStatic
 	fun drawCursor(cursor: CursorSample) {
+		if (!showsReplayedScreen()) return
 		val image = SystemCursor.get() ?: return
 		val scale = image.scale / cursor.guiScale
 		GlStateManager.pushMatrix()

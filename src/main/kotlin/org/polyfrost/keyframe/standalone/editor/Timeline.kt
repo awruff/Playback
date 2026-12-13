@@ -19,6 +19,8 @@ data class TimelineClip(
 	val fadeOut: Int = 0,
 	val crossfade: Int = 0,
 	val volumes: Map<String, Float> = emptyMap(),
+	val camera: List<CameraKey> = emptyList(),
+	val cameraEase: CameraEase = CameraEase.SMOOTH,
 ) {
 	val length: Int get() = end - start
 
@@ -28,7 +30,14 @@ data class TimelineClip(
 
 	fun timelineOffset(tick: Int): Int = Math.clamp(((tick - start) / speed.toDouble()).toLong(), 0, duration)
 
-	internal fun normalized(): TimelineClip = copy(speed = if (speed in SPEEDS) speed else 1f, volumes = volumes ?: emptyMap())
+	val shownCamera: List<CameraKey> get() = camera.filter { it.tick in start..end }
+
+	internal fun normalized(): TimelineClip = copy(
+		speed = if (speed in SPEEDS) speed else 1f,
+		volumes = volumes ?: emptyMap(),
+		camera = camera.orEmpty().filter { it.pose != null }.sortedBy { it.tick },
+		cameraEase = cameraEase ?: CameraEase.SMOOTH,
+	)
 }
 
 internal val SPEEDS = listOf(0.25f, 0.5f, 1f, 2f, 4f)

@@ -4,6 +4,10 @@ import net.minecraft.client.Camera;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.player.LocalPlayer;
 import net.minecraft.util.Mth;
+import org.polyfrost.keyframe.standalone.editor.CameraPose;
+import org.polyfrost.keyframe.standalone.playback.FreeCamera;
+
+import static org.polyfrost.keyframe.standalone.editor.CameraPathKt.DEFAULT_FOV;
 
 public final class ViewCapture {
 
@@ -13,6 +17,7 @@ public final class ViewCapture {
     private static float playbackFovScale = Float.NaN;
     private static float playbackYawOffset;
     private static float playbackPitchOffset;
+    private static float lastFov = DEFAULT_FOV;
 
     private ViewCapture() {
     }
@@ -76,7 +81,13 @@ public final class ViewCapture {
     public static float fov(float fov) {
         float base = Minecraft.getInstance().options.fov().get();
         fovScale = fov / base;
-        return Float.isNaN(playbackFovScale) ? fov : playbackFovScale * base;
+        CameraPose free = FreeCamera.INSTANCE.getCurrent();
+        lastFov = free != null ? free.getFov() : Float.isNaN(playbackFovScale) ? fov : playbackFovScale * base;
+        return lastFov;
+    }
+
+    public static float lastFov() {
+        return lastFov;
     }
 
     public static float fovScale() {

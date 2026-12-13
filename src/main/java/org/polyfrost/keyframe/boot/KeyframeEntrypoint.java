@@ -27,7 +27,9 @@ public class KeyframeEntrypoint implements ClientModInitializer {
 
     @Override
     public void onInitializeClient() {
-        FabricLoader.getInstance().invokeEntrypoints(flashback() ? "keyframe-addon" : "keyframe-standalone", ClientModInitializer.class, ClientModInitializer::onInitializeClient);
+        if (!flashback()) {
+            FabricLoader.getInstance().invokeEntrypoints("keyframe-standalone", ClientModInitializer.class, ClientModInitializer::onInitializeClient);
+        }
     }
 
 }

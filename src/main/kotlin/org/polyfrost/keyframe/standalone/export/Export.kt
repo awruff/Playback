@@ -20,6 +20,7 @@ import org.polyfrost.keyframe.standalone.mixin.Mixin_SectionTask_Export
 //?}
 import org.polyfrost.keyframe.standalone.StandaloneConfig
 import org.polyfrost.keyframe.standalone.compat.*
+import org.polyfrost.keyframe.standalone.playback.FreeCamera
 import org.polyfrost.keyframe.standalone.playback.Keyframe
 import org.polyfrost.keyframe.standalone.playback.Voice
 import org.polyfrost.oneconfig.api.hud.v1.HudManager
@@ -239,7 +240,10 @@ object Export {
 	//? if >=1.21.11 {
 	@JvmStatic
 	fun completeSyncTask(section: SectionRenderDispatcher.RenderSection) {
-		(LAST_COMPILE_TASK.get(section) as Mixin_SectionTask_Export?)?.`keyframe$getIsCompleted`()?.set(true)
+		//? if >=26.4 {
+		(LAST_COMPILE_TASK.get(section) as Mixin_SectionTask_Export?)?.`keyframe$setIsCompleted`(true)
+		//?} else
+		/*(LAST_COMPILE_TASK.get(section) as Mixin_SectionTask_Export?)?.`keyframe$getIsCompleted`()?.set(true)*/
 	}
 	//?}
 
@@ -282,7 +286,7 @@ object Export {
 	val titles: List<TitleSpan> get() = session?.settings?.titles.orEmpty()
 
 	@JvmStatic
-	fun renderHud(): Boolean = session?.settings?.hud ?: (!Keyframe.previewing || StandaloneConfig.hud)
+	fun renderHud(): Boolean = FreeCamera.current == null && (session?.settings?.hud ?: (!Keyframe.previewing || StandaloneConfig.hud))
 
 	private fun problem(settings: ExportSettings, totalFrames: Int): String? {
 		val maxSize = maxTextureSize()
@@ -400,7 +404,10 @@ object Export {
 		//? if >=1.21.11 {
 		return (levelRenderer as Mixin_LevelRenderer_Export).`keyframe$getVisibleSections`().none { section ->
 			val task = LAST_COMPILE_TASK.get(section) as Mixin_SectionTask_Export?
-			task != null && !task.`keyframe$getIsCompleted`().get() && !task.`keyframe$getIsCancelled`().get()
+			//? if >=26.4 {
+			task != null && !task.`keyframe$getIsCompleted`() && !task.`keyframe$getIsCancelled`()
+			//?} else
+			/*task != null && !task.`keyframe$getIsCompleted`().get() && !task.`keyframe$getIsCancelled`().get()*/
 		}
 		//?} else
 		/*return true*/
@@ -438,9 +445,11 @@ object Export {
 		if (session.nv12 != null) {
 			session.nv12.convert(texture, slot.buffer)
 		} else {
-			//? if >=1.21.11 {
-			encoder.copyTextureToBuffer(texture, slot.buffer, 0L, Runnable {}, 0)
-			//?} else
+			//? if >=26.4 {
+			encoder.copyTextureToBuffer(texture, slot.buffer, 0L, 0)
+			//?} elif >=1.21.11 {
+			/*encoder.copyTextureToBuffer(texture, slot.buffer, 0L, Runnable {}, 0)
+			*///?} else
 			/*encoder.copyTextureToBuffer(texture, slot.buffer, 0, Runnable {}, 0)*/
 		}
 		slot.fence = encoder.createFence()

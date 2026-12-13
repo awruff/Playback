@@ -13,12 +13,19 @@ import net.minecraft.resources.Identifier
 import org.polyfrost.keyframe.standalone.compat.*
 import org.polyfrost.keyframe.standalone.mixin.ornithe.Mixin_CreativePlayerMenu_ScreenState
 import org.polyfrost.keyframe.standalone.mixin.ornithe.Mixin_ItemInHandRenderer_Puppet
+import org.polyfrost.keyframe.standalone.mixin.ornithe.Mixin_Minecraft_Camera
+import org.polyfrost.keyframe.standalone.editor.CameraPose
+import net.minecraft.entity.projectile.SnowballEntity
 import org.polyfrost.keyframe.standalone.mixin.ornithe.Mixin_PlayerEntity_Puppet
 import org.polyfrost.keyframe.standalone.mixin.ornithe.Mixin_StatusEffectInstance_Puppet
 import org.polyfrost.keyframe.standalone.recording.ReplayWriter
 import java.io.IOException
 
 object Puppet : PuppetCore() {
+	private var cameraEntity: SnowballEntity? = null
+	private var freeRoll = 0f
+	private var freeFov = Float.NaN
+	private var beforeFree: Int? = null
 	private val sampledSlots = HashMap<Int, ItemStack?>()
 	private var livePerspective: Int? = null
 	private var liveYaw = 0f
@@ -29,7 +36,9 @@ object Puppet : PuppetCore() {
 	private var playPitchOffset = 0f
 
 	override fun ended() {
-		livePerspective?.let { Minecraft.getInstance().options.perspective = it }
+		cameraEntity = null
+		(beforeFree ?: livePerspective)?.let { Minecraft.getInstance().options.perspective = it }
+		beforeFree = null
 		livePerspective = null
 		playYawOffset = 0f
 		playPitchOffset = 0f
@@ -60,6 +69,69 @@ object Puppet : PuppetCore() {
 
 	@JvmStatic
 	fun cameraLastPitch(entity: Entity, pitch: Float): Float = if (entity === Minecraft.getInstance().player) pitch + playPitchOffset else pitch
+
+	@JvmStatic
+	fun beginFreeCamera(tickDelta: Float) {
+		val mc = Minecraft.getInstance()
+		val player = mc.player ?: return
+		val world = mc.world ?: return
+		val pose = if (Keyframe.active && !Keyframe.rolling) FreeCamera.frame(Keyframe.tick + tickDelta.toDouble()) else null
+		if (pose == null) {
+			beforeFree?.let { mc.options.perspective = it }
+			beforeFree = null
+			freeRoll = 0f
+			freeFov = Float.NaN
+			FreeCamera.saw(
+				CameraPose(
+					player.lastX + (player.x - player.lastX) * tickDelta,
+					player.lastY + (player.y - player.lastY) * tickDelta + player.eyeHeight,
+					player.lastZ + (player.z - player.lastZ) * tickDelta,
+					player.lastYaw + (player.yaw - player.lastYaw) * tickDelta + playYawOffset,
+					player.lastPitch + (player.pitch - player.lastPitch) * tickDelta + playPitchOffset,
+					0f,
+					mc.options.fov,
+				),
+			)
+			return
+		}
+		FreeCamera.saw(pose)
+		if (beforeFree == null) beforeFree = mc.options.perspective
+		mc.options.perspective = 0
+		val camera = cameraEntity?.takeIf { it.world === world } ?: SnowballEntity(world).also { cameraEntity = it }
+		val feet = pose.y - camera.eyeHeight
+		camera.x = pose.x
+		camera.y = feet
+		camera.z = pose.z
+		camera.lastX = pose.x
+		camera.lastY = feet
+		camera.lastZ = pose.z
+		camera.prevX = pose.x
+		camera.prevY = feet
+		camera.prevZ = pose.z
+		camera.yaw = pose.yaw
+		camera.lastYaw = pose.yaw
+		camera.pitch = pose.pitch
+		camera.lastPitch = pose.pitch
+		freeRoll = pose.roll
+		freeFov = pose.fov
+		(mc as Mixin_Minecraft_Camera).`keyframe$setCamera`(camera)
+	}
+
+	@JvmStatic
+	fun endFreeCamera() {
+		val mc = Minecraft.getInstance()
+		if (mc.camera === cameraEntity && cameraEntity != null) (mc as Mixin_Minecraft_Camera).`keyframe$setCamera`(mc.player)
+	}
+
+	@JvmStatic
+	val freeCameraActive: Boolean
+		get() = cameraEntity.let { it != null && Minecraft.getInstance().camera === it }
+
+	@JvmStatic
+	fun freeCameraRoll(): Float = if (freeCameraActive) freeRoll else 0f
+
+	@JvmStatic
+	fun freeCameraFov(fov: Float): Float = if (freeCameraActive && !freeFov.isNaN()) freeFov else fov
 
 	@JvmStatic
 	val paused: Boolean
@@ -112,8 +184,9 @@ object Puppet : PuppetCore() {
 		player.attackAnimationProgress = snapshot.swingAnimation
 		applyHands(player, snapshot)
 		snapshot.effects?.let {
-			player.portalTime = it.portalIntensity
-			player.lastPortalTime = it.oPortalIntensity
+			val free = FreeCamera.engaged
+			player.portalTime = if (free) 0f else it.portalIntensity
+			player.lastPortalTime = if (free) 0f else it.oPortalIntensity
 		}
 		player.easedPitch = snapshot.xBob
 		player.easedYaw = snapshot.yBob
@@ -134,6 +207,10 @@ object Puppet : PuppetCore() {
 		playYawOffset = sample.yawOffset
 		playPitchOffset = sample.pitchOffset
 		if (sample.perspective !in 0..2) return
+		if (beforeFree != null) {
+			beforeFree = sample.perspective
+			return
+		}
 		val options = Minecraft.getInstance().options
 		if (livePerspective == null) livePerspective = options.perspective
 		options.perspective = sample.perspective

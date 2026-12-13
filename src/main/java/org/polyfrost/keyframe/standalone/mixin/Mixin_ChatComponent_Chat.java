@@ -13,4 +13,10 @@ import org.spongepowered.asm.mixin.gen.Accessor;
 public interface Mixin_ChatComponent_Chat {
 	@Accessor("allMessages")
 	List<GuiMessage> keyframe$getAllMessages();
+
+	@Accessor("chatScrollbarPos")
+	int keyframe$getScroll();
+
+	@Accessor("chatScrollbarPos")
+	void keyframe$setScroll(int scroll);
 }

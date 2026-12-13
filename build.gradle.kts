@@ -32,20 +32,10 @@ base.archivesName = property("mod.id") as String
 val requiredJava = if (isOrnithe || sc.current.parsed >= "26.1") JavaVersion.VERSION_25 else JavaVersion.VERSION_21
 
 val standalone = "org/polyfrost/keyframe/standalone"
-val modernStandalone = listOf("compat/Compat", "export/AudioCapture", "recording/SimpleVoiceChat", "playback/Keyframe", "export/PreviewFrame", "export/RunOnceTest").map { "$standalone/$it.kt" } + "$standalone/mixin/Mixin_*.java"
-val sharedAddon = listOf("ui/UiLayout", "shadow/ShadowRecorder", "shadow/ShadowReplayZip", "shadow/ShadowReplayConfig", "shadow/ShadowReplayCore", "camera/CameraFrames", "ui/ScreenWire").flatMap { listOf("$it.java", "${it}Test.java") }
-val ornitheKeeps = listOf("standalone/", "boot/", "ornithe/", "mixin/ornithe/")
+val modernStandalone = listOf("compat/Compat", "export/AudioCapture", "recording/SimpleVoiceChat", "playback/Keyframe", "export/PreviewFrame", "export/RunOnceTest").map { "$standalone/$it.kt" } + "$standalone/mixin/Mixin_*.java" + "org/polyfrost/keyframe/camera/ViewCapture.java"
 sourceSets.configureEach {
     val excluded = buildList {
         if (isOrnithe) addAll(modernStandalone) else add("**/ornithe/**")
-    }
-    if (isOrnithe) {
-        val keeps = ornitheKeeps
-        val shared = sharedAddon
-        java.exclude {
-            val path = it.relativePath.pathString.removePrefix("org/polyfrost/keyframe/")
-            !it.isDirectory && path != it.relativePath.pathString && keeps.none(path::startsWith) && path !in shared
-        }
     }
     java.exclude(excluded)
     kotlin.exclude(excluded)
@@ -70,9 +60,11 @@ repositories {
     }
     mavenLocal {
         content {
-            includeModuleByRegex("org\\.polyfrost", "flashback_legacy.*")
             includeGroup("org.polyfrost.oneconfig")
         }
+    }
+    maven("https://central.sonatype.com/repository/maven-snapshots") {
+        content { includeGroup("net.kyori") }
     }
     maven("https://redirector.kotlinlang.org/maven/compose-dev")
     google()
@@ -83,17 +75,11 @@ dependencies {
     if (isOrnithe) {
         mappings(ploceus!!.featherMappings(property("deps.feather") as String))
         ploceus.dependOsl(property("deps.osl") as String)
-        val legacy = "org.polyfrost:flashback_legacy:${property("deps.flashback_legacy")}"
-        if (findProperty("standalone") == null) modImplementation(legacy) else modCompileOnly(legacy)
-        compileOnly("org.polyfrost:flashback_legacy-patched-flashback:${property("deps.flashback_legacy")}")
-        compileOnly("org.polyfrost:flashback_legacy-stubs:${property("deps.flashback_legacy")}")
         modLocalRuntime("pl.tomgirl:pylon:${property("deps.pylon")}")
     } else {
         loomx.applyMojangMappings()
         compileOnly("de.maxhenkel.voicechat:voicechat-api:2.6.20")
         modImplementation("net.fabricmc.fabric-api:fabric-api:${property("deps.fabric_api")}")
-        val flashback = "maven.modrinth:flashback:${property("deps.flashback")}"
-        if (findProperty("standalone") == null) modImplementation(flashback) else modCompileOnly(flashback)
     }
 
     implementation(include("io.github.jaredmdobson:concentus:1.0.2")!!)
@@ -105,10 +91,6 @@ dependencies {
     testImplementation(kotlin("test"))
     testImplementation("org.junit.jupiter:junit-jupiter:5.11.4")
     testRuntimeOnly("org.junit.platform:junit-platform-launcher")
-}
-
-stonecutter {
-    filters.exclude("java/org/polyfrost/keyframe/ornithe/**", "java/org/polyfrost/keyframe/mixin/ornithe/**")
 }
 
 loom {
@@ -127,7 +109,7 @@ loom {
     runConfigs.all {
         preferGradleTask = true
         generateRunConfig = true
-        runDirectory = rootProject.file((if (isOrnithe) "run/ornithe" else "run") + if (findProperty("standalone") != null) "/standalone" else "")
+        runDirectory = rootProject.file(if (isOrnithe) "run/ornithe" else "run")
     }
 }
 
@@ -146,22 +128,6 @@ kotlin {
     compilerOptions {
         jvmTarget = JvmTarget.fromTarget(requiredJava.majorVersion)
     }
-}
-
-val addonMixins = if (isOrnithe) {
-    rootProject.fileTree("src/main/java/org/polyfrost/keyframe/mixin/ornithe").map { "ornithe.${it.nameWithoutExtension}" }.sorted()
-} else buildList {
-    addAll(listOf("MixinAbstractSelectionList", "MixinAbstractWidget", "MixinCamera", "MixinClientPacketListener", "MixinGameRenderer", "MixinGnetumElement", "MixinGuiGraphicsExtractor", "MixinHud", "MixinInventoryScreen",
-        "MixinMinecraft", "MixinPanorama", "MixinPauseScreen", "MixinPlayer", "MixinSoundManager"))
-    addAll(listOf("AsyncReplaySaverAccessor", "MixinFlashback", "MixinRecorder", "MixinReplayGamePacketHandler", "MixinReplayPlayer", "MixinReplayServer").map { "flashback.$it" })
-    if (sc.current.parsed < "1.21.11") addAll(listOf("MixinFont", "MixinHudRenderCallback", "MixinLayeredDraw"))
-    if (sc.current.parsed >= "26.1") add("flashback.MixinSaveableFramebuffer")
-    if (sc.current.parsed >= "26.2") add("MixinGui")
-    if (sc.current.parsed >= "26.3") addAll(listOf("MixinLevelExtractor", "MixinGuiRenderState", "MixinDynamicTexture", "MixinLayerOp", "MixinBlazeRendererKt"))
-    if (sc.current.parsed >= "1.21.11") addAll(listOf("MixinHudRootLayer", "MixinRenderingTextCollector"))
-    if (sc.current.parsed >= "1.21.11" && sc.current.parsed < "26.1") addAll(listOf("MixinVanillaHudCapture", "MixinVanillaHudDraws", "flashback.MixinLatticeDropdownEntry"))
-    if (sc.current.parsed < "26.2") add("MixinGameRendererHud")
-    sort()
 }
 
 val skippedStandaloneMixins = buildList {
@@ -193,10 +159,8 @@ tasks {
             "minecraft" to project.property("mod.mc_compat").toString(),
             "loader" to project.property("deps.fabric_loader").toString(),
             "java_version" to requiredJava.majorVersion,
-            "flashback" to (project.findProperty("deps.flashback_min") ?: "0").toString(),
             "oneconfig" to project.property("deps.oneconfig").toString(),
             "java" to "JAVA_${requiredJava.majorVersion}",
-            "mixin_classes" to addonMixins.joinToString(",\n    ") { "\"$it\"" },
         )
         inputs.properties(props)
         inputs.property("skippedStandaloneMixins", skippedStandaloneMixins)
@@ -223,14 +187,8 @@ tasks {
             val mod = JsonSlurper().parse(modJson) as MutableMap<String, Any?>
             if (ornithe) {
                 (mod["depends"] as MutableMap<*, *>).remove("fabric-api")
-                (mod["entrypoints"] as MutableMap<*, *>).remove("mixinsquared")
                 (mod["entrypoints"] as MutableMap<*, *>).remove("voicechat")
                 mod.remove("accessWidener")
-                for (key in listOf("suggests", "breaks")) {
-                    @Suppress("UNCHECKED_CAST")
-                    val deps = mod[key] as MutableMap<String, Any?>
-                    deps["flashback_legacy"] = deps.remove("flashback")
-                }
             }
             modJson.writeText(JsonOutput.prettyPrint(JsonOutput.toJson(mod)))
         }
@@ -258,11 +216,4 @@ tasks {
         from(loomx.modJar.flatMap { it.archiveFile }, loomx.modSourcesJar.flatMap { it.archiveFile })
         into(rootProject.layout.buildDirectory.file("libs/${project.property("mod.version")}"))
     }
-}
-
-tasks.register<Exec>("runClientStandalone") {
-    group = "fabric"
-    description = "Runs the client without Flashback, in its own run directory"
-    workingDir = rootDir
-    commandLine(rootDir.resolve(if (System.getProperty("os.name").startsWith("Windows")) "gradlew.bat" else "gradlew").path, ":${project.name}:runClient", "-Pstandalone")
 }

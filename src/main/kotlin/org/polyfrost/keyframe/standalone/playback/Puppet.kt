@@ -35,6 +35,9 @@ import org.polyfrost.keyframe.standalone.mixin.Mixin_LocalPlayer_Spinning
 //? if >=26.3
 import org.polyfrost.keyframe.standalone.mixin.Mixin_SwingState_Puppet
 import org.polyfrost.keyframe.camera.ViewCapture
+import org.polyfrost.keyframe.standalone.editor.CameraPose
+import com.mojang.blaze3d.audio.ListenerTransform
+import net.minecraft.world.phys.Vec3
 //?}
 import net.minecraft.client.DeltaTracker
 import net.minecraft.client.Minecraft
@@ -361,12 +364,37 @@ object Puppet : PuppetCore() {
 		get() = Keyframe.held || snapshot?.has(PAUSED) == true && Minecraft.getInstance().connection?.hasClientLoaded() == true
 
 	private var livePerspective: CameraType? = null
+	private var beforeFree: CameraType? = null
 
 	override fun ended() {
 		ViewCapture.playFov(Float.NaN)
 		ViewCapture.playOffset(0f, 0f)
-		livePerspective?.let { Minecraft.getInstance().options.cameraType = it }
+		(beforeFree ?: livePerspective)?.let { Minecraft.getInstance().options.cameraType = it }
 		livePerspective = null
+		beforeFree = null
+	}
+
+	fun playerListener(): ListenerTransform? {
+		if (FreeCamera.current == null) return null
+		val mc = Minecraft.getInstance()
+		val player = mc.player ?: return null
+		val partial = mc.getDeltaTracker().getGameTimeDeltaPartialTick(true)
+		val yaw = ViewCapture.playYaw(player.getViewYRot(partial))
+		val pitch = ViewCapture.playPitch(player.getViewXRot(partial))
+		return ListenerTransform(player.getEyePosition(partial), Vec3.directionFromRotation(pitch, yaw), Vec3.directionFromRotation(pitch - 90f, yaw))
+	}
+
+	fun freePose(partialTick: Float): CameraPose? {
+		val pose = if (Keyframe.active && !Keyframe.rolling) FreeCamera.frame(Keyframe.tick + partialTick.toDouble()) else null
+		val options = Minecraft.getInstance().options
+		if (pose != null) {
+			if (beforeFree == null) beforeFree = options.cameraType
+			options.cameraType = CameraType.THIRD_PERSON_BACK
+		} else {
+			beforeFree?.let { options.cameraType = it }
+			beforeFree = null
+		}
+		return pose
 	}
 
 	override fun playPortalTrigger() {
@@ -449,6 +477,10 @@ object Puppet : PuppetCore() {
 		ViewCapture.playOffset(sample.yawOffset, sample.pitchOffset)
 		val options = Minecraft.getInstance().options
 		CameraType.entries.getOrNull(sample.perspective)?.let {
+			if (beforeFree != null) {
+				beforeFree = it
+				return
+			}
 			if (livePerspective == null) livePerspective = options.cameraType
 			options.cameraType = it
 		}
@@ -591,7 +623,7 @@ object Puppet : PuppetCore() {
 	}
 
 	private fun applyBody(player: LocalPlayer, snapshot: Snapshot) {
-		player.pose = Pose.BY_ID.apply(snapshot.pose)
+		player.pose = Pose.entries.firstOrNull { it.id() == snapshot.pose } ?: Pose.STANDING
 		player.setPos(snapshot.x, snapshot.y, snapshot.z)
 		player.yRot = snapshot.yRot
 		player.xRot = snapshot.xRot
@@ -693,8 +725,9 @@ object Puppet : PuppetCore() {
 	}
 
 	private fun applyEffects(player: LocalPlayer, effects: ScreenEffects) {
-		player.portalEffectIntensity = effects.portalIntensity
-		player.oPortalEffectIntensity = effects.oPortalIntensity
+		val free = FreeCamera.engaged
+		player.portalEffectIntensity = if (free) 0f else effects.portalIntensity
+		player.oPortalEffectIntensity = if (free) 0f else effects.oPortalIntensity
 		//? if >=1.21.11 {
 		spinning(player).run {
 			`keyframe$setSpinningTime`(effects.spinningTime)

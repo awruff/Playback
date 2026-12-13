@@ -63,7 +63,13 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.SolidColor
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.toArgb
+import androidx.compose.foundation.focusable
 import androidx.compose.ui.input.key.Key
+import androidx.compose.ui.input.key.KeyEvent
+import androidx.compose.ui.input.key.onKeyEvent
+import androidx.compose.ui.input.pointer.PointerEventType
+import androidx.compose.ui.input.pointer.PointerInputScope
+import androidx.compose.ui.input.pointer.positionChange
 import androidx.compose.ui.input.key.KeyEventType
 import androidx.compose.ui.input.key.key
 import androidx.compose.ui.input.key.onPreviewKeyEvent
@@ -92,6 +98,8 @@ import org.polyfrost.keyframe.standalone.StandaloneConfig
 import org.polyfrost.keyframe.standalone.compat.*
 import org.polyfrost.keyframe.standalone.export.PreviewFrame
 import org.polyfrost.keyframe.standalone.export.PreviewTexture
+import org.polyfrost.keyframe.standalone.playback.FlyInput
+import org.polyfrost.keyframe.standalone.playback.FreeCamera
 import org.polyfrost.keyframe.standalone.recording.RecordingInfo
 import org.polyfrost.keyframe.standalone.recording.dayLabel
 import org.polyfrost.keyframe.standalone.recording.recordedDay
@@ -135,6 +143,29 @@ import org.polyfrost.compose.minecraft.screen.ComposeScreen
 
 private const val PLAY_ICON = "/assets/keyframe/ico/play.svg"
 private const val PAUSE_ICON = "/assets/keyframe/ico/pause.svg"
+private const val CAMERA_ICON = "/assets/keyframe/ico/camera.svg"
+internal const val KEYFRAME_ICON = "/assets/keyframe/ico/keyframe.svg"
+private val FLY_KEYS = setOf(
+	InputConstants.KEY_W, InputConstants.KEY_A, InputConstants.KEY_S, InputConstants.KEY_D,
+	InputConstants.KEY_SPACE, InputConstants.KEY_LSHIFT, InputConstants.KEY_RSHIFT,
+	InputConstants.KEY_LCONTROL, InputConstants.KEY_RCONTROL,
+	InputConstants.KEY_Q, InputConstants.KEY_E, InputConstants.KEY_Z, InputConstants.KEY_X,
+)
+internal val FLY_INPUTS = mapOf(
+	Key.W to FlyInput.FORWARD,
+	Key.S to FlyInput.BACK,
+	Key.A to FlyInput.LEFT,
+	Key.D to FlyInput.RIGHT,
+	Key.Spacebar to FlyInput.UP,
+	Key.ShiftLeft to FlyInput.DOWN,
+	Key.ShiftRight to FlyInput.DOWN,
+	Key.CtrlLeft to FlyInput.BOOST,
+	Key.CtrlRight to FlyInput.BOOST,
+	Key.Q to FlyInput.TILT_LEFT,
+	Key.E to FlyInput.TILT_RIGHT,
+	Key.Z to FlyInput.ZOOM_IN,
+	Key.X to FlyInput.ZOOM_OUT,
+)
 
 private class Shape(val name: String, val wide: Int, val tall: Int)
 
@@ -186,12 +217,17 @@ class EditorScreen : ComposeScreen(RenderMode.ON_DEMAND) {
 	//?}
 
 	//? if >=1.21.1 {
-	override fun extractBackground(ctx: GuiGraphicsExtractor, mouseX: Int, mouseY: Int, tickDelta: Float) {
+	//? if >=26.4 {
+	override fun extractBackground(ctx: GuiGraphicsExtractor) {
+		super.extractBackground(ctx)
+	//?} else {
+	/*override fun extractBackground(ctx: GuiGraphicsExtractor, mouseX: Int, mouseY: Int, tickDelta: Float) {
 		//? if <1.21.11 {
-		/*ctx.flush()
+		/^ctx.flush()
 		PreviewTexture.capture()
-		*///?}
+		^///?}
 		super.extractBackground(ctx, mouseX, mouseY, tickDelta)
+	*///?}
 		ctx.fill(0, 0, width, height, backdrop.toArgb())
 		PreviewFrame.draw(ctx)
 	}
@@ -222,6 +258,17 @@ class EditorScreen : ComposeScreen(RenderMode.ON_DEMAND) {
 		if (Editor.menu != null) {
 			Editor.menu = null
 			if (key == InputConstants.KEY_ESCAPE) return true
+		}
+		if (Editor.flying) {
+			if (key in FLY_KEYS) return false
+			if (key == InputConstants.KEY_ESCAPE) {
+				Editor.toggleFlying()
+				return true
+			}
+			if (key == InputConstants.KEY_R) {
+				FreeCamera.resetLens()
+				return true
+			}
 		}
 		//? if <1.21.1 {
 		/*if (key == InputConstants.KEY_ESCAPE) {
@@ -254,6 +301,10 @@ class EditorScreen : ComposeScreen(RenderMode.ON_DEMAND) {
 			InputConstants.KEY_L -> Editor.shuttleForward()
 			InputConstants.KEY_S -> Editor.cutAt(Editor.playhead)
 			InputConstants.KEY_T -> Editor.addTitle()
+			InputConstants.KEY_F -> Editor.toggleFlying()
+			InputConstants.KEY_I -> Editor.addCameraKey()
+			InputConstants.KEY_LBRACKET -> Editor.previousKey()
+			InputConstants.KEY_RBRACKET -> Editor.nextKey()
 			InputConstants.KEY_C, InputConstants.KEY_B -> Editor.blade = true
 			InputConstants.KEY_V, InputConstants.KEY_A -> Editor.blade = false
 			InputConstants.KEY_Q -> Editor.trimToPlayhead(atEnd = false)
@@ -399,6 +450,16 @@ internal fun ColumnScope.RecordingList() {
 		Modifier.padding(bottom = PANEL_GAP),
 		style = TabStyle.Segmented,
 	)
+	if (Editor.libraryTab == LibraryTab.CLIPS) {
+		TabRow(
+			ClipFilter.entries.map { TabItem(it, it.title) },
+			Editor.clipFilter,
+			{ Editor.clipFilter = it },
+			Modifier.padding(bottom = PANEL_GAP),
+			style = TabStyle.Chips,
+			fill = false,
+		)
+	}
 	val shown = Editor.shown(Editor.libraryTab)
 	val today = LocalDate.now()
 	when {
@@ -425,7 +486,7 @@ internal fun ColumnScope.RecordingList() {
 
 private fun emptyTab(tab: LibraryTab): String = when (tab) {
 	LibraryTab.STARRED -> "No favorites yet. Favorite a recording or clip to keep it here."
-	LibraryTab.CLIPS -> "No clips yet. Save one with the Shadow Replay key."
+	LibraryTab.CLIPS -> if (Editor.clipFilter == ClipFilter.ALL) "No clips yet. Save one with the Shadow Replay key." else "No ${Editor.clipFilter.title.lowercase()} clips yet."
 	else -> "No recordings yet."
 }
 
@@ -581,10 +642,18 @@ internal fun PreviewArea(modifier: Modifier) {
 			drawRect(surround, Offset(0f, y), Size(x, h))
 			drawRect(surround, Offset(x + w, y), Size(size.width - x - w, h))
 		}
+		val flyFocus = remember { FocusRequester() }
+		LaunchedEffect(Editor.flying) { if (Editor.flying) flyFocus.requestFocus() else FreeCamera.held.clear() }
 		Box(
 			Modifier.offset(left, top)
 				.size(frameWidth, frameHeight)
 				.background(cover)
+				.focusArea()
+				.focusRequester(flyFocus)
+				.onFocusChanged { if (!it.isFocused) FreeCamera.held.clear() }
+				.focusable()
+				.onKeyEvent(::steer)
+				.pointerInput(Unit) { flyGestures(flyFocus) }
 				.onGloballyPositioned {
 					val root = it.findRootCoordinates().size
 					val box = it.boundsInRoot()
@@ -601,6 +670,48 @@ internal fun PreviewArea(modifier: Modifier) {
 				else -> null
 			}
 			Crossfade(message, animationSpec = tween(FADE_MILLIS)) { if (it != null) PreviewMessage(it) }
+			AnimatedVisibility(Editor.flying, Modifier.align(Alignment.BottomCenter).padding(8.dp), fadeIn(tween(FADE_MILLIS)), fadeOut(tween(FADE_MILLIS))) {
+				PreviewMessage(
+					"WASD to fly, Space and Shift to rise and sink, Ctrl to go faster, drag to look. Q and E tilt, Z and X zoom, R levels the view. " +
+						"Scroll changes speed (%.1f blocks/s), Ctrl+scroll zooms, Alt+scroll tilts. I adds a keyframe, F or Esc stops flying".format(Editor.flySpeed),
+				)
+			}
+		}
+	}
+}
+
+private fun steer(event: KeyEvent): Boolean {
+	if (!Editor.flying) return false
+	val input = FLY_INPUTS[event.key] ?: return false
+	when (event.type) {
+		KeyEventType.KeyDown -> FreeCamera.held += input
+		KeyEventType.KeyUp -> FreeCamera.held -= input
+		else -> return false
+	}
+	return true
+}
+
+private suspend fun PointerInputScope.flyGestures(focus: FocusRequester) {
+	awaitPointerEventScope {
+		while (true) {
+			val event = awaitPointerEvent()
+			if (!Editor.flying) continue
+			val change = event.changes.firstOrNull() ?: continue
+			when (event.type) {
+				PointerEventType.Press -> focus.requestFocus()
+				PointerEventType.Move -> if (change.pressed) change.positionChange().let { FreeCamera.look(it.x, it.y) } else continue
+				PointerEventType.Scroll -> {
+					val notch = change.scrollDelta.y + change.scrollDelta.x
+					val mc = Minecraft.getInstance()
+					when {
+						mc.hasControlDown() -> FreeCamera.zoom(notch)
+						mc.hasAltDown() -> FreeCamera.roll(notch * 2f)
+						else -> Editor.changeFlySpeed(-notch)
+					}
+				}
+				else -> continue
+			}
+			change.consume()
 		}
 	}
 }
@@ -820,6 +931,14 @@ internal fun EditTools() {
 		}
 		Tooltip({ Label("Add a title at the playhead (T)", lines = 2) }, Modifier, Alignment.TopCenter) {
 			ActionButton("Title", "text", enabled = Editor.clips.isNotEmpty()) { Editor.addTitle() }
+		}
+	}
+	BarGroup {
+		Tooltip({ Label("Fly the camera around the replay (F)", lines = 2) }, Modifier, Alignment.TopCenter) {
+			ActionButton("Free camera", CAMERA_ICON, enabled = Editor.flying || Editor.live, primary = Editor.flying) { Editor.toggleFlying() }
+		}
+		Tooltip({ Label("Save the current view as a camera keyframe (I). [ and ] jump between keyframes", lines = 3) }, Modifier, Alignment.TopCenter) {
+			ActionButton("Keyframe", KEYFRAME_ICON, enabled = Editor.clips.isNotEmpty()) { Editor.addCameraKey() }
 		}
 	}
 }

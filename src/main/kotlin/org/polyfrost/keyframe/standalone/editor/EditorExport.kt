@@ -90,6 +90,8 @@ object EditorExport {
 			fadeOut = clip.fadeOut.toFloat() / TICKS_PER_SECOND,
 			titles = titles,
 			trackVolumes = clip.volumes,
+			camera = clip.camera,
+			cameraEase = clip.cameraEase,
 		)
 	}
 

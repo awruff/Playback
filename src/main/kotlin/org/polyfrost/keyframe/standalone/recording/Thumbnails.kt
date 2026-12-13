@@ -19,6 +19,7 @@ import org.polyfrost.keyframe.standalone.Standalone
 import org.polyfrost.keyframe.standalone.compat.*
 import org.polyfrost.keyframe.standalone.editor.TICKS_PER_SECOND
 import org.polyfrost.keyframe.standalone.export.Export
+import org.polyfrost.keyframe.standalone.playback.FreeCamera
 import org.polyfrost.keyframe.standalone.playback.Keyframe
 import org.slf4j.LoggerFactory
 import java.awt.image.BufferedImage
@@ -209,7 +210,7 @@ object Thumbnails {
 
 	internal fun offer(texture: GpuTexture) {
 		pending?.let(::collect)
-		if (failed || busy || !Keyframe.previewing || !Keyframe.settled) return
+		if (failed || busy || !Keyframe.previewing || !Keyframe.settled || FreeCamera.current != null) return
 		val file = Keyframe.file ?: return
 		val list = lists[file] ?: return
 		val tick = Keyframe.tick

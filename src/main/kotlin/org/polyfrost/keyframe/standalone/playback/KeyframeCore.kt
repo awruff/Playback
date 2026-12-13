@@ -158,6 +158,8 @@ abstract class KeyframeCore {
 		val session = Session(file, reader, channel, connection, clip, export, preview, entries)
 		session.origin = entryBefore(entries, session.rollTo)
 		this.session = session
+		FreeCamera.reset()
+		export?.let { FreeCamera.load(it.camera, it.cameraEase) }
 		Puppet.begin(sideReader(session))
 		ScreenReplay.begin(sideReader(session))
 		Voice.begin(sideReader(session), export != null)
@@ -248,6 +250,7 @@ abstract class KeyframeCore {
 	fun stop(next: Screen = TitleScreen()) {
 		val session = session ?: return
 		this.session = null
+		FreeCamera.reset()
 		if (Export.active) Export.cancel()
 		LocalEvents.clearLoops()
 		session.reader.close()

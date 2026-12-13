@@ -42,7 +42,9 @@ private fun play(sound: ReplayedUiSound) = sound.also { Minecraft.getInstance().
 
 private fun isUi(instance: SoundInstance) = Minecraft.getInstance().soundManager.get(instance.location)?.category == SoundCategory.MASTER
 
-private const val PREDICTION_TICKS = 20
+// About one round trip: long enough for the server's confirmation to replace a stale update,
+// short enough that a rejected place or break shows up about as fast as it did live.
+private const val PREDICTION_TICKS = 4
 
 object LocalEvents {
 	private val LOGGER = LoggerFactory.getLogger(Standalone.MOD_ID)

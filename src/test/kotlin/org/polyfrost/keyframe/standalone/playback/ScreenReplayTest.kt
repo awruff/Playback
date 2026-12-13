@@ -52,6 +52,10 @@ class ScreenReplayTest {
 		creativeScroll = 0.25f,
 		editBoxes = listOf("héllo /gamemode", ""),
 		scrollAreas = listOf(12.5, 0.0),
+		chatPeek = true,
+		chatScroll = 14,
+		hudsHiddenByKey = true,
+		hudKeys = listOf("media_player", "cps"),
 	)
 
 	@Test
@@ -59,6 +63,11 @@ class ScreenReplayTest {
 		assertEquals(state, decodeScreenState(encodeScreenState(state)))
 		val empty = ScreenState(false, false, false, "", "", 0f, emptyList(), emptyList())
 		assertEquals(empty, decodeScreenState(encodeScreenState(empty)))
+		val noHudKeys = state.copy(hudKeys = emptyList())
+		val beforeHudKeys = encodeScreenState(noHudKeys).let { it.copyOf(it.size - 4) }
+		assertEquals(noHudKeys, decodeScreenState(beforeHudKeys))
+		val beforeChatScroll = beforeHudKeys.copyOf(beforeHudKeys.size - 4)
+		assertEquals(noHudKeys.copy(chatScroll = 0), decodeScreenState(beforeChatScroll))
 	}
 
 	@Test

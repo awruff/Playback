@@ -68,7 +68,7 @@ object StandaloneConfig : Config("keyframe-standalone.json", "assets/keyframe/ic
 	@Dropdown(
 		title = "File size",
 		description = "Aims the whole video at a size you can upload. Lower sizes look worse on long videos",
-		options = ["Best quality", "10 MB (Discord)", "50 MB (Nitro Basic)", "500 MB (Nitro)"],
+		options = ["Best quality", "20 MB (Discord)", "50 MB (Nitro Basic)", "100 MB (Boosted Server)", "1 GB (Nitro)"],
 		category = "Export",
 	)
 	var sizeTarget = SizeTarget.BEST

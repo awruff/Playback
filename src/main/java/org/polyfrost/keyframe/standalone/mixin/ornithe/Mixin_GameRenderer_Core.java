@@ -1,6 +1,8 @@
 package org.polyfrost.keyframe.standalone.mixin.ornithe;
 
 import com.llamalad7.mixinextras.injector.ModifyExpressionValue;
+import com.llamalad7.mixinextras.injector.ModifyReturnValue;
+import net.minecraft.client.render.platform.GlStateManager;
 import com.llamalad7.mixinextras.injector.v2.WrapWithCondition;
 import com.llamalad7.mixinextras.sugar.Local;
 import net.minecraft.entity.Entity;
@@ -33,6 +35,33 @@ abstract class Mixin_GameRenderer_Core {
 		Puppet.INSTANCE.applyCamera(deltaTracker);
 		Puppet.INSTANCE.markView();
 		Recorder.INSTANCE.writeCamera(deltaTracker);
+		Puppet.beginFreeCamera(tickDelta);
+	}
+
+	@Inject(method = "renderWorld(FJ)V", at = @At("RETURN"))
+	private void keyframe$restoreCamera(float tickDelta, long renderTimeLimit, CallbackInfo ci) {
+		Puppet.endFreeCamera();
+	}
+
+	@ModifyReturnValue(method = "getFov", at = @At("RETURN"))
+	private float keyframe$freeCameraFov(float fov) {
+		return Puppet.freeCameraFov(fov);
+	}
+
+	@Inject(method = "transformCamera", at = @At("HEAD"))
+	private void keyframe$freeCameraRoll(float tickDelta, CallbackInfo ci) {
+		float roll = Puppet.freeCameraRoll();
+		if (roll != 0f) GlStateManager.rotatef(roll, 0f, 0f, 1f);
+	}
+
+	@WrapWithCondition(method = "render(IFJ)V", at = @At(value = "INVOKE", target = "Lnet/minecraft/client/render/GameRenderer;renderItemInHand(FI)V"))
+	private boolean keyframe$hideHandInFreeCamera(GameRenderer renderer, float tickDelta, int anaglyphRenderPass) {
+		return !Puppet.getFreeCameraActive();
+	}
+
+	@WrapWithCondition(method = "render(FJ)V", at = @At(value = "INVOKE", target = "Lnet/minecraft/client/gui/screen/Screen;render(IIF)V"))
+	private boolean keyframe$hideScreenInFreeCamera(Screen screen, int mouseX, int mouseY, float tickDelta) {
+		return ScreenReplay.showsReplayedScreen();
 	}
 
 	@ModifyExpressionValue(method = "transformCamera", at = @At(value = "FIELD", target = "Lnet/minecraft/entity/Entity;yaw:F", opcode = Opcodes.GETFIELD))

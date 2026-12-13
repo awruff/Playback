@@ -1,5 +1,8 @@
 package org.polyfrost.keyframe.standalone.mixin;
 
+import com.mojang.blaze3d.audio.ListenerTransform;
+import org.polyfrost.keyframe.standalone.playback.Puppet;
+
 import com.llamalad7.mixinextras.injector.ModifyExpressionValue;
 import com.llamalad7.mixinextras.injector.ModifyReturnValue;
 import com.llamalad7.mixinextras.sugar.Local;
@@ -51,5 +54,11 @@ abstract class Mixin_SoundEngine_Audio {
 	)
 	private boolean keyframe$muteDoubledUi(boolean canPlay, @Local(argsOnly = true) SoundInstance instance) {
 		return canPlay && !LocalEvents.mutes(instance);
+	}
+
+	@ModifyExpressionValue(method = "updateSource", at = @At(value = "NEW", target = "com/mojang/blaze3d/audio/ListenerTransform"))
+	private ListenerTransform keyframe$hearFromPlayer(ListenerTransform transform) {
+		ListenerTransform player = Puppet.INSTANCE.playerListener();
+		return player != null ? player : transform;
 	}
 }

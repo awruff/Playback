@@ -51,8 +51,10 @@ class RecordingInfo(
 	val fileName: String get() = path.fileName.toString()
 	val isClipFile: Boolean get() = path.nameWithoutExtension.endsWith(".clip")
 	val key: String get() = if (clip == null) fileName else "$fileName#${clip.start}-${clip.end}"
+	private val clipHighlight: Highlight? get() = clip?.let { c -> highlights.lastOrNull { it.tick in c.start..c.end } }
+	internal val highlightKind: HighlightKind? get() = clipHighlight?.let { h -> HighlightKind.entries.find { it.label == h.description } }
 	val label: String
-		get() = if (clip == null) recordingLabel(path) else recordingLabel(path, clip, highlights.lastOrNull { it.tick in clip.start..clip.end }?.description ?: "Clip")
+		get() = if (clip == null) recordingLabel(path) else recordingLabel(path, clip, clipHighlight?.description ?: "Clip")
 
 	fun withClips(clips: List<Clip>, clip: Clip? = null) =
 		RecordingInfo(path, clips, firstTick, lastTick, activity, screens, highlights, playable, thumbnails, clip, tracks, windowSize, entries)

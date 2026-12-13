@@ -120,11 +120,20 @@ class TimelineTest {
 
 	@Test
 	fun titleLaneSitsBetweenRulerAndClips() {
-		val layout = Layout(listOf(a), listOf(TimelineTitle("Hi", 20, 60)), 1f, 10f, 10f, 5f, 20f)
+		val layout = Layout(listOf(a), listOf(TimelineTitle("Hi", 20, 60)), 1f, 10f, 10f, 0f, 5f, 20f, 4f)
 		assertEquals(Hit.Title(0), layout.hit(Offset(40f, 15f)))
 		assertEquals(Hit.TitleEdge(0, true), layout.hit(Offset(58f, 15f)))
 		assertEquals(Hit.Ruler, layout.hit(Offset(80f, 15f)))
 		assertEquals(Hit.Grip(0), layout.hit(Offset(40f, 25f)))
+	}
+
+	@Test
+	fun cameraLaneHitsTheNearestKeyInsideTheClip() {
+		val keyed = a.copy(camera = listOf(CameraKey(120, CameraPose(0.0, 0.0, 0.0, 0f, 0f)), CameraKey(500, CameraPose(0.0, 0.0, 0.0, 0f, 0f))))
+		val layout = Layout(listOf(keyed), emptyList(), 1f, 10f, 0f, 10f, 5f, 20f, 4f)
+		assertEquals(Hit.CameraKey(KeyRef(0, 0)), layout.hit(Offset(22f, 15f)))
+		assertEquals(Hit.Ruler, layout.hit(Offset(40f, 15f)))
+		assertEquals(Hit.Grip(0), layout.hit(Offset(22f, 25f)))
 	}
 
 	@Test
@@ -164,7 +173,7 @@ class TimelineTest {
 
 	@Test
 	fun clipBodyScrubsAndTitleBarReorders() {
-		val layout = Layout(listOf(a, b), emptyList(), 1f, 10f, 0f, 5f, 20f)
+		val layout = Layout(listOf(a, b), emptyList(), 1f, 10f, 0f, 0f, 5f, 20f, 4f)
 		assertEquals(Hit.Ruler, layout.hit(Offset(50f, 5f)))
 		assertEquals(Hit.Grip(0), layout.hit(Offset(50f, 20f)))
 		assertEquals(Hit.Body(0), layout.hit(Offset(50f, 40f)))

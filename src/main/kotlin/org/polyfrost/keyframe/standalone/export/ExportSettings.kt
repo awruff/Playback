@@ -1,5 +1,7 @@
 package org.polyfrost.keyframe.standalone.export
 
+import org.polyfrost.keyframe.standalone.editor.CameraEase
+import org.polyfrost.keyframe.standalone.editor.CameraKey
 import org.polyfrost.keyframe.standalone.editor.TICKS_PER_SECOND
 import org.polyfrost.keyframe.standalone.editor.TitlePosition
 import org.polyfrost.keyframe.standalone.editor.TitleSize
@@ -34,6 +36,8 @@ data class ExportSettings(
 	val blurSamples: Int = 1,
 	val shutter: Float = 1f,
 	val videoBitrate: Long = 0,
+	val camera: List<CameraKey> = emptyList(),
+	val cameraEase: CameraEase = CameraEase.SMOOTH,
 ) {
 	val renderFps: Int get() = fps * blurSamples
 
@@ -46,9 +50,10 @@ data class ExportSettings(
 
 enum class SizeTarget(val megabytes: Int) {
 	BEST(0),
-	DISCORD(10),
+	DISCORD(20),
 	NITRO_BASIC(50),
-	NITRO(500),
+	BOOSTED_SERVER(100),
+	NITRO(1000),
 }
 
 private const val SIZE_MARGIN = 0.9

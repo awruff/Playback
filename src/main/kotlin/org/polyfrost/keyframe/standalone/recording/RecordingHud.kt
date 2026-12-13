@@ -83,7 +83,7 @@ class RecordingHud : Hud("keyframe_recording.json", "Recording", Category.INFO) 
 				else -> text
 			},
 			if (showCircle) circleRadius else 0f,
-			circleColor,
+			circleColor.withChroma(circleColor.chroma, circleColor.chromaSpeed),
 			gap,
 		)
 		val current = look.value
