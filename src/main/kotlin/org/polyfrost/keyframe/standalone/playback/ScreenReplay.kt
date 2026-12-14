@@ -18,7 +18,7 @@ import net.minecraft.client.gui.screens.inventory.CreativeModeInventoryScreen
 import net.minecraft.client.gui.screens.inventory.InventoryScreen
 import net.minecraft.client.player.LocalPlayer
 //? if >=1.21.11
-import net.minecraft.client.renderer.RenderPipelines
+import net.minecraft.client.gui.GuiPipeline
 import net.minecraft.core.registries.BuiltInRegistries
 import net.minecraft.resources.Identifier
 import net.minecraft.world.scores.DisplaySlot
@@ -484,7 +484,7 @@ object ScreenReplay : ScreenReplayCore() {
 				//? if >=26.4 {
 				withMouse(graphics, cursor?.mouseX ?: -1, cursor?.mouseY ?: -1) { screen.extractRenderStateWithTooltipAndSubtitles(graphics) }
 				//?} else
-				/*screen.extractRenderStateWithTooltipAndSubtitles(graphics, cursor?.mouseX ?: -1, cursor?.mouseY ?: -1, deltaTracker.getGameTimeDeltaTicks())*/
+				//screen.extractRenderStateWithTooltipAndSubtitles(graphics, cursor?.mouseX ?: -1, cursor?.mouseY ?: -1, deltaTracker.getGameTimeDeltaTicks())
 				if (cursor != null) drawCursor(graphics, cursor)
 			} catch (e: RuntimeException) {
 				drop(e)
@@ -586,7 +586,7 @@ object ScreenReplay : ScreenReplayCore() {
 		val image = SystemCursor.get() ?: return
 		graphics.pose().pushMatrix().translate(cursor.x, cursor.y).scale(image.scale / cursor.guiScale)
 		//? if >=1.21.11 {
-		graphics.blit(RenderPipelines.GUI_TEXTURED, image.texture, -image.hotX, -image.hotY, 0f, 0f, image.width, image.height, image.width, image.height)
+		graphics.blit(GuiPipeline.TEXTURED, image.texture, -image.hotX, -image.hotY, 0f, 0f, image.width, image.height, image.width, image.height)
 		//?} else
 		/*graphics.blit(image.texture, -image.hotX, -image.hotY, 0f, 0f, image.width, image.height, image.width, image.height)*/
 		graphics.pose().popMatrix()

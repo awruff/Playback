@@ -35,19 +35,28 @@ abstract class Mixin_Gui_Cursor {
 		method = "extractRenderState(Lnet/minecraft/client/DeltaTracker;ZZ)V",
 		//?} else
 		/*method = "extractGui(Lnet/minecraft/client/DeltaTracker;ZZ)V",*/
-		at = @At(value = "INVOKE", target = "Lnet/minecraft/client/gui/screens/Screen;extractRenderStateWithTooltipAndSubtitles(Lnet/minecraft/client/gui/GuiGraphicsExtractor;IIF)V")
+		at = @At(value = "INVOKE", target = "Lnet/minecraft/client/gui/screens/Screen;extractRenderStateWithTooltipAndSubtitles(Lnet/minecraft/client/gui/GuiGraphicsExtractor;)V")
 	)
-	private void keyframe$replayCursor(Screen screen, GuiGraphicsExtractor graphics, int mouseX, int mouseY, float delta, Operation<Void> original, @Local(argsOnly = true) DeltaTracker deltaTracker) {
+	//? if >=26.4 {
+	private void keyframe$replayCursor(Screen screen, GuiGraphicsExtractor graphics, Operation<Void> original, @Local(argsOnly = true) DeltaTracker deltaTracker) {
+	//?} else
+	//private void keyframe$replayCursor(Screen screen, GuiGraphicsExtractor graphics, int mouseX, int mouseY, float delta, Operation<Void> original, @Local(argsOnly = true) DeltaTracker deltaTracker) {
 		Recorder.INSTANCE.writeCursor(deltaTracker);
 		CursorSample cursor = ScreenReplay.INSTANCE.cursor(deltaTracker, graphics);
 		if (cursor == null) {
 			ScreenReplay.INSTANCE.extractPreview(graphics, deltaTracker);
 			ScreenReplay.INSTANCE.extractPreviewDebugOverlay(graphics);
 			ScreenReplay.INSTANCE.extractPreviewToasts(graphics);
-			original.call(screen, graphics, mouseX, mouseY, delta);
+			//? if >=26.4 {
+			original.call(screen, graphics);
+			//?} else
+			//original.call(screen, graphics, mouseX, mouseY, delta);
 		} else {
 			try {
-				original.call(screen, graphics, cursor.getMouseX(), cursor.getMouseY(), delta);
+				//? if >=26.4 {
+				ScreenReplay.INSTANCE.withMouse(graphics, cursor.getMouseX(), cursor.getMouseY(), () -> original.call(screen, graphics));
+				//?} else
+				//original.call(screen, graphics, cursor.getMouseX(), cursor.getMouseY(), delta);
 			} catch (RuntimeException e) {
 				ScreenReplay.INSTANCE.drop(e);
 			}

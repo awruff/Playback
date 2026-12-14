@@ -4,7 +4,7 @@ plugins {
     id("org.jetbrains.kotlin.plugin.compose") version "2.4.21" apply false
 }
 
-stonecutter active "26.3"
+stonecutter active "26.4"
 
 stonecutter parameters {
     replacements {
@@ -40,6 +40,13 @@ stonecutter parameters {
             replace("ClientLevel level, Entity except", "ClientLevel level, Player except")
             replace("@Nullable Entity source", "@Nullable Player source")
             replace("SoundSource.UI", "SoundSource.MASTER")
+        }
+        string(current.parsed < "26.4") {
+            replace("import net.minecraft.client.gui.GuiPipeline", "import net.minecraft.client.renderer.RenderPipelines")
+            replace("GuiPipeline.TEXTURED", "RenderPipelines.GUI_TEXTURED")
+            replace("GuiPipeline.OPAQUE_TEXTURED_BACKGROUND", "RenderPipelines.GUI_OPAQUE_TEXTURED_BACKGROUND")
+            replace("Hud;extractRenderState(Lnet/minecraft/client/gui/GuiGraphicsExtractor;)V", "Hud;extractRenderState(Lnet/minecraft/client/gui/GuiGraphicsExtractor;Lnet/minecraft/client/DeltaTracker;)V")
+            replace("extractRenderStateWithTooltipAndSubtitles(Lnet/minecraft/client/gui/GuiGraphicsExtractor;)V", "extractRenderStateWithTooltipAndSubtitles(Lnet/minecraft/client/gui/GuiGraphicsExtractor;IIF)V")
         }
         string(current.parsed < "26.3") {
             replace("com.mojang.renderpearl.api.pipeline", "com.mojang.blaze3d.pipeline")

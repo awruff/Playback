@@ -43,11 +43,17 @@ abstract class Mixin_Gui_Editor {
 	//? if >=26.2 {
 	@WrapOperation(
 		method = "extractRenderState(Lnet/minecraft/client/DeltaTracker;ZZ)V",
-		at = @At(value = "INVOKE", target = "Lnet/minecraft/client/gui/Hud;extractRenderState(Lnet/minecraft/client/gui/GuiGraphicsExtractor;Lnet/minecraft/client/DeltaTracker;)V")
+		at = @At(value = "INVOKE", target = "Lnet/minecraft/client/gui/Hud;extractRenderState(Lnet/minecraft/client/gui/GuiGraphicsExtractor;)V")
 	)
-	private void keyframe$fitHud(Hud hud, GuiGraphicsExtractor graphics, DeltaTracker deltaTracker, Operation<Void> original) {
+	//? if >=26.4 {
+	private void keyframe$fitHud(Hud hud, GuiGraphicsExtractor graphics, Operation<Void> original) {
+		PreviewFrame.INSTANCE.fitGui(graphics, () -> {
+			if (Export.renderHud()) original.call(hud, graphics);
+	//?} else {
+	/*private void keyframe$fitHud(Hud hud, GuiGraphicsExtractor graphics, DeltaTracker deltaTracker, Operation<Void> original) {
 		PreviewFrame.INSTANCE.fitGui(graphics, () -> {
 			if (Export.renderHud()) original.call(hud, graphics, deltaTracker);
+	*///?}
 			TitleOverlay.extract(graphics);
 		});
 	}

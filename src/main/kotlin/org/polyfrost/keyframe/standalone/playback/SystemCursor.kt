@@ -2,7 +2,11 @@ package org.polyfrost.keyframe.standalone.playback
 
 import com.mojang.blaze3d.platform.NativeImage
 import net.minecraft.client.Minecraft
-import net.minecraft.client.renderer.texture.DynamicTexture
+//? if >=26.4 {
+import net.minecraft.client.renderer.texture.ExternalTextureProvider
+import net.minecraft.client.renderer.texture.TextureResources
+//?} else
+//import net.minecraft.client.renderer.texture.DynamicTexture
 import net.minecraft.resources.Identifier
 import net.minecraft.util.Util
 import org.polyfrost.keyframe.standalone.Standalone
@@ -112,9 +116,11 @@ object SystemCursor {
 		val image = NativeImage(pixels.width, pixels.height, false)
 		for (i in pixels.argb.indices) image.setPixel(i % pixels.width, i / pixels.width, pixels.argb[i])
 		val id = identifier(Standalone.MOD_ID, "system_cursor")
-		//? if >=1.21.11 {
-		Minecraft.getInstance().textureManager.register(id, DynamicTexture({ "Keyframe cursor" }, image))
-		//?} else
+		//? if >=26.4 {
+		Minecraft.getInstance().textureManager.registerProvider(id, ExternalTextureProvider(TextureResources.from2dImage({ "Keyframe cursor" }, image)))
+		//?} elif >=1.21.11 {
+		/*Minecraft.getInstance().textureManager.register(id, DynamicTexture({ "Keyframe cursor" }, image))
+		*///?} else
 		/*Minecraft.getInstance().textureManager.register(id, DynamicTexture(image))*/
 		return Loaded(id, pixels.width, pixels.height, pixels.hotX, pixels.hotY, pixels.scale)
 	}

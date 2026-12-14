@@ -243,7 +243,7 @@ object Export {
 		//? if >=26.4 {
 		(LAST_COMPILE_TASK.get(section) as Mixin_SectionTask_Export?)?.`keyframe$setIsCompleted`(true)
 		//?} else
-		/*(LAST_COMPILE_TASK.get(section) as Mixin_SectionTask_Export?)?.`keyframe$getIsCompleted`()?.set(true)*/
+		//(LAST_COMPILE_TASK.get(section) as Mixin_SectionTask_Export?)?.`keyframe$getIsCompleted`()?.set(true)
 	}
 	//?}
 
@@ -407,7 +407,7 @@ object Export {
 			//? if >=26.4 {
 			task != null && !task.`keyframe$getIsCompleted`() && !task.`keyframe$getIsCancelled`()
 			//?} else
-			/*task != null && !task.`keyframe$getIsCompleted`().get() && !task.`keyframe$getIsCancelled`().get()*/
+			//task != null && !task.`keyframe$getIsCompleted`().get() && !task.`keyframe$getIsCancelled`().get()
 		}
 		//?} else
 		/*return true*/

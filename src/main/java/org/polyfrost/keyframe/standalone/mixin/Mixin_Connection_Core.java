@@ -15,7 +15,10 @@ import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
 @Mixin(Connection.class)
 abstract class Mixin_Connection_Core {
 	@Inject(
-		method = "handleDisconnection",
+		//? if >=26.4 {
+		method = "handleDisconnection(Z)V",
+		//?} else
+		//method = "handleDisconnection",
 		at = @At(value = "FIELD", target = "Lnet/minecraft/network/Connection;disconnectionHandled:Z", opcode = Opcodes.PUTFIELD)
 	)
 	private void keyframe$closeRecording(CallbackInfo ci) {

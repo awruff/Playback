@@ -44,3 +44,11 @@ accessible field net/minecraft/client/gui/screens/inventory/AbstractRecipeBookSc
 accessible field net/minecraft/client/gui/Gui guiRenderState Lnet/minecraft/client/renderer/state/gui/GuiRenderState;
 #? if >=1.21.11
 accessible class net/minecraft/client/gui/components/AbstractSelectionList$Entry
+#? if >=26.4 {
+accessible class com/mojang/renderpearl/backend/opengl/GlBuffer
+accessible class com/mojang/renderpearl/backend/opengl/GlTexture
+accessible field net/minecraft/client/gui/GuiGraphicsExtractor mouseX I
+mutable field net/minecraft/client/gui/GuiGraphicsExtractor mouseX I
+accessible field net/minecraft/client/gui/GuiGraphicsExtractor mouseY I
+mutable field net/minecraft/client/gui/GuiGraphicsExtractor mouseY I
+#?}

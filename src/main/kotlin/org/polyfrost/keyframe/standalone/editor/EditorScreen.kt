@@ -223,9 +223,9 @@ class EditorScreen : ComposeScreen(RenderMode.ON_DEMAND) {
 	//?} else {
 	/*override fun extractBackground(ctx: GuiGraphicsExtractor, mouseX: Int, mouseY: Int, tickDelta: Float) {
 		//? if <1.21.11 {
-		/^ctx.flush()
+		/*ctx.flush()
 		PreviewTexture.capture()
-		^///?}
+		*///?}
 		super.extractBackground(ctx, mouseX, mouseY, tickDelta)
 	*///?}
 		ctx.fill(0, 0, width, height, backdrop.toArgb())

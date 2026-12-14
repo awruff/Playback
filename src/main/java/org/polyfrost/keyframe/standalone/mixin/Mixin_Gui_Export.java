@@ -59,12 +59,12 @@ public abstract class Mixin_Gui_Export {
 		method = "extractRenderState(Lnet/minecraft/client/DeltaTracker;ZZ)V",
 		//?} else
 		/*method = "extractGui(Lnet/minecraft/client/DeltaTracker;ZZ)V",*/
-		at = @At(value = "INVOKE", target = "Lnet/minecraft/client/gui/screens/Screen;extractRenderStateWithTooltipAndSubtitles(Lnet/minecraft/client/gui/GuiGraphicsExtractor;IIF)V")
+		at = @At(value = "INVOKE", target = "Lnet/minecraft/client/gui/screens/Screen;extractRenderStateWithTooltipAndSubtitles(Lnet/minecraft/client/gui/GuiGraphicsExtractor;)V")
 	)
 	//? if >=26.4 {
 	private boolean keyframe$hideScreenInFreeCamera(Screen screen, GuiGraphicsExtractor graphics) {
 	//?} else
-	/*private boolean keyframe$hideScreenInFreeCamera(Screen screen, GuiGraphicsExtractor graphics, int mouseX, int mouseY, float delta) {*/
+	//private boolean keyframe$hideScreenInFreeCamera(Screen screen, GuiGraphicsExtractor graphics, int mouseX, int mouseY, float delta) {
 		return ScreenReplay.INSTANCE.showsReplayedScreen();
 	}
 }

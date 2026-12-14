@@ -13,6 +13,8 @@ import net.minecraft.client.multiplayer.ClientLevel
 import net.minecraft.client.multiplayer.ClientConfigurationPacketListenerImpl
 import net.minecraft.client.multiplayer.ClientRegistryLayer
 import net.minecraft.client.multiplayer.CommonListenerCookie
+//? if >=26.4
+import net.minecraft.commands.SuggestionBox
 //? if >=1.21.11
 import net.minecraft.client.multiplayer.LevelLoadTracker
 import net.minecraft.client.player.LocalPlayer
@@ -76,7 +78,10 @@ object Keyframe : KeyframeCore() {
 			CommonPacketTypes.CLIENTBOUND_SHOW_DIALOG,
 			ConfigurationPacketTypes.CLIENTBOUND_CODE_OF_CONDUCT,
 			//?}
-			GamePacketTypes.CLIENTBOUND_COMMANDS,
+			//? if >=26.4 {
+			CommonPacketTypes.CLIENTBOUND_COMMANDS,
+			//?} else
+			//GamePacketTypes.CLIENTBOUND_COMMANDS,
 		)
 	}
 	override val blockedConfig by lazy { packetIds(ConfigurationProtocols.CLIENTBOUND_TEMPLATE.details(), BLOCKED_TYPES) }
@@ -253,6 +258,8 @@ object Keyframe : KeyframeCore() {
 		ServerLinks.EMPTY,
 		hashMapOf(),
 		false,
+		//? if >=26.4
+		SuggestionBox.EMPTY,
 		//?} else {
 		/*false,
 		mapOf(),
